@@ -216,10 +216,10 @@ begin
   -- 2026-11-23: player rows are read by every visitor's page, so only known keys with sane shapes (a bad main.cls broke render()).
   if p_coll = 'players' then
     if exists (select 1 from jsonb_object_keys(p_patch) k where k not in
-               ('name', 'createdAt', 'picks', 'main', 'profs', 'avail', 'char', 'alts', 'fav', 'level', 'xp', 'dungeons', 'deleted'))
+               ('name', 'createdAt', 'picks', 'main', 'profs', 'avail', 'char', 'alts', 'fav', 'level', 'xp', 'dungeons', 'deleted', 'ahw'))
        or (p_patch ? 'name' and (jsonb_typeof(p_patch->'name') <> 'string' or char_length(p_patch->>'name') not between 1 and 40))
        or (p_patch ? 'char' and jsonb_typeof(p_patch->'char') <> 'string')
-       or exists (select 1 from unnest(array['picks', 'main', 'profs', 'avail', 'alts', 'fav', 'dungeons']) k
+       or exists (select 1 from unnest(array['picks', 'main', 'profs', 'avail', 'alts', 'fav', 'dungeons', 'ahw']) k
                   where p_patch ? k and jsonb_typeof(p_patch->k) <> 'object')
        or exists (select 1 from unnest(array['createdAt', 'level', 'xp']) k where p_patch ? k and jsonb_typeof(p_patch->k) <> 'number')
        or exists (select 1 from jsonb_each(coalesce(p_patch->'main', '{}')) e where e.key not in ('cls', 'race', 'role') or jsonb_typeof(e.value) <> 'string'
@@ -228,7 +228,17 @@ begin
                   or (e.key = 'role' and e.value #>> '{}' not in ('', 'tank', 'healer', 'dps', 'pie')))
        or exists (select 1 from jsonb_each(coalesce(p_patch->'picks', '{}')) e
                   where e.key not in ('Druid', 'Hunter', 'Mage', 'Paladin', 'Priest', 'Rogue', 'Shaman', 'Warlock', 'Warrior')
-                     or e.value::text not in ('-1', '0', '1', '2')) then
+                     or e.value::text not in ('-1', '0', '1', '2'))
+       -- 2026-12-01: auction watchlist ahw = { itemId: { lo?, hi? } (alert thresholds in copper, null = none) | false (removed) }
+       or (select count(*) from jsonb_object_keys(coalesce(p_patch->'ahw', '{}'))) > 100
+       -- the whole row too (patches only merge, removed items stay as false): 100 watched, 300 keys at most
+       or (jsonb_typeof(p_patch->'ahw') = 'object' and exists (select 1 from (select jsonb_deep_merge(coalesce((select data->'ahw' from docs where coll = 'players' and id = p_id), '{}'), p_patch->'ahw') m) x
+           where (select count(*) from jsonb_each(x.m) e where e.value <> 'false'::jsonb) > 100 or (select count(*) from jsonb_object_keys(x.m)) > 300))
+       or exists (select 1 from jsonb_each(coalesce(p_patch->'ahw', '{}')) e
+                  where e.key !~ '^[0-9]{1,9}$' or (e.value <> 'false'::jsonb and jsonb_typeof(e.value) <> 'object')
+                     or (jsonb_typeof(e.value) = 'object' and exists (select 1 from jsonb_each(e.value) x
+                         where x.key not in ('lo', 'hi') or (jsonb_typeof(x.value) <> 'null' and (jsonb_typeof(x.value) <> 'number'
+                               or (x.value)::numeric < 0 or (x.value)::numeric > 10000000000 or (x.value)::numeric <> trunc((x.value)::numeric)))))) then
       raise exception 'bad player';
     end if;
   end if;
@@ -1736,6 +1746,20 @@ returns jsonb language sql stable security definer set search_path = public as $
 $$;
 revoke execute on function public.ah_latest(int), public.ah_item(int, int) from public;
 grant execute on function public.ah_latest(int), public.ah_item(int, int) to anon, authenticated;
+-- 2026-12-01: the latest prices of a few items (a player's watchlist), for price alerts on any page without loading the whole house
+create or replace function public.ah_watch(p_house int, p_ids int[])
+returns jsonb language sql stable security definer set search_path = public as $$
+  -- each big jsonb (a snapshot, the name catalogue) is unpacked once, not once per id
+  with ids as (select distinct i::text k from unnest(p_ids[1:100]) i),
+       h as materialized (select at, d from ah_hour where house = p_house order by at desc limit 1),
+       m as materialized (select d from ah_meta where k = 'items')
+  select jsonb_build_object('at', floor(extract(epoch from h.at) * 1000),
+    'd', coalesce((select jsonb_object_agg(e.key, e.value) from jsonb_each(h.d) e where e.key in (select k from ids)), '{}'::jsonb),
+    'n', coalesce((select jsonb_object_agg(e.key, e.value->0) from m, jsonb_each(m.d) e where e.key in (select k from ids)), '{}'::jsonb))
+  from h;
+$$;
+revoke execute on function public.ah_watch(int, int[]) from public;
+grant execute on function public.ah_watch(int, int[]) to anon, authenticated;
 
 -- 2026-11-22: item names for the auction page. scripts/ah.py adds every item id it sees on our houses that is not here yet,
 -- from Blizzard's bulk search (search/item + search/media, 1000 per request). One row per key, merged:

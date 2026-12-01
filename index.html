@@ -510,7 +510,7 @@ select { background: var(--cell); border: 1px solid var(--line); border-radius: 
 .key i { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
 .sub { margin: 18px 0 10px; }
 
-.toast { position: fixed; z-index: 80; left: 50%; bottom: 20px; transform: translateX(-50%); max-width: min(520px, calc(100vw - 32px)); background: var(--fg); color: var(--bg); padding: 10px 16px; border-radius: 8px; font-weight: 600; font-size: 13px; box-shadow: 0 8px 24px rgba(0, 0, 0, .35); }
+.toast { white-space: pre-line; position: fixed; z-index: 80; left: 50%; bottom: 20px; transform: translateX(-50%); max-width: min(520px, calc(100vw - 32px)); background: var(--fg); color: var(--bg); padding: 10px 16px; border-radius: 8px; font-weight: 600; font-size: 13px; box-shadow: 0 8px 24px rgba(0, 0, 0, .35); }
 .form-help { margin: 8px 0 0; }
 .form-help a { color: var(--accent); }
 .form-msg { font-size: 13px; color: var(--accent); min-height: 1em; margin-top: 4px; }
@@ -1222,6 +1222,10 @@ select, .add input, .rtools input, .rf select, .rf input { border-radius: var(--
 #yday.off { display: none; }
 .yday { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: 14px; }
 .yday li { line-height: 1.4; }
+.ah-star { border: 0; background: transparent; color: var(--muted); font-size: 15px; line-height: 1; padding: 2px 6px 2px 0; min-height: 0; cursor: pointer; vertical-align: middle; }
+.ah-star[aria-pressed="true"] { color: var(--accent); }
+.ah-al { width: 84px; text-align: right; font-variant-numeric: tabular-nums; }
+.nt-row { display: flex; align-items: center; gap: 8px; margin: 8px 0; font-size: 14px; }
 .kstrip small { display: block; font-size: 11px; color: var(--muted); }
 @media (max-width: 1100px) { .kstrip { grid-template-columns: repeat(3, 1fr); } }
 @media (max-width: 560px) { .kstrip { grid-template-columns: repeat(2, 1fr); } }
@@ -1828,13 +1832,13 @@ function candidates(p, role) {
 /* ---------- render ---------- */
 function editing() {
   const a = document.activeElement;
-  return !!a && (a.matches?.("input.nm") || a.matches?.("select") || a.matches?.(".stake input"));
+  return !!a && (a.matches?.("input.nm") || a.matches?.("select") || a.matches?.(".stake input") || a.matches?.("input.ah-al"));
 }
 function render() {
   if (editing()) { dirty = true; return; }
   dirty = false;
   // one broken section (bad data) must not blank every section after it
-  for (const f of [renderNote, renderSize, renderComp, renderPoll, renderGrid, renderChars, renderCal, renderSheet, renderCharts, renderProfs, renderSoon, renderGuild, renderPvp, renderDgs, renderDg, renderCmp, renderStreamers, renderStats, renderRecipes, renderAh, renderRaidReady, renderYday, renderOrderBadge, renderMe, renderOnline, renderDr, renderWallet, renderBets, renderFame, syncFame])
+  for (const f of [renderNote, renderSize, renderComp, renderPoll, renderGrid, renderChars, renderCal, renderSheet, renderCharts, renderProfs, renderSoon, renderGuild, renderPvp, renderDgs, renderDg, renderCmp, renderStreamers, renderStats, renderRecipes, renderAh, renderRaidReady, renderYday, renderOrderBadge, notifyCheck, renderMe, renderOnline, renderDr, renderWallet, renderBets, renderFame, syncFame])
     try { f(); } catch (e) { console.error(f.name, e); }
   $("#new-name").disabled = $("#add-btn").disabled = readOnly || offline || !auth?.admin;
   renderAuth();
@@ -2626,6 +2630,7 @@ function renderAuth() {
   if (!auth) { foot.innerHTML = `<button type="button" class="btn kute" data-act="login" ${offline ? "disabled" : ""}>I'm kute expat</button>`; return; }
   const html = `<span>You: <b>${esc(nameOf(auth.player))}</b>${auth.admin ? ` <span class="adm">admin</span>` : ""}</span>
      ${auth.mustChange ? `<button type="button" class="link warn" data-act="pwd">Change your initial password</button>` : `<button type="button" class="link" data-act="pwd" title="Change password">Password</button>`}
+     <button type="button" class="link" data-act="notif">Alerts</button>
      ${auth.admin ? `<button type="button" class="link" data-act="admin">Manage</button>` : ""}
      <button type="button" class="link" data-act="logout">Log out</button>`;
   foot.innerHTML = html;
@@ -2664,6 +2669,14 @@ function drawAuth() {
         <button type="button" class="ob" data-act="admreset" data-id="${esc(p.id)}">${a ? "Reset password" : "Create access"}</button></div></div>`;
     }).join("")}</div><p class="cap">A reset sets the initial password “Forever”. The player will be asked to choose their own on login.</p>`)
       + `<div class="sheet-note" id="auth-note" role="status"></div>`;
+  }
+  if (m === "notif") {
+    const perm = !("Notification" in window) ? "none" : Notification.permission;
+    html = head("Alerts") + `<p class="cap">Alerts come while this site is open, also in a background tab.${perm === "none" ? " This browser can't show notifications, so they appear as messages on the page."
+        : perm === "denied" ? " Notifications are blocked for this site in the browser settings, so they appear as messages on the page." : ""}</p>
+      <label class="nt-row"><input type="checkbox" data-act="notifon" ${notif.on ? "checked" : ""}> <b>Turn on alerts</b></label>
+      ${NOTIF_KINDS.map(([k, t]) => `<label class="nt-row"><input type="checkbox" data-act="notifk" data-k="${k}" ${notif[k] !== false ? "checked" : ""} ${notif.on ? "" : "disabled"}> ${t}</label>`).join("")}
+      <p class="cap">Price alerts compare the minimum buyout on the Horde auction with your limits, once per hourly snapshot. Set the limits in Auction → Watchlist.</p>`;
   }
   const wasHidden = box.hidden;
   box.innerHTML = html;
@@ -2785,7 +2798,7 @@ document.addEventListener("click", e => {
   else if (act === "ahhouse") { ahHouse = +b.dataset.v === 116 ? 116 : 113; try { localStorage.setItem("wf-ah-house", ahHouse); } catch {} ahLimit = 100; ahPage = 50; renderAh(); }
   else if (act === "ahsort") { const k = b.dataset.k, c = b.dataset.t === "c", st = c ? ahCSort : b.dataset.t === "f" ? ahFSort : b.dataset.t === "n" ? ahNSort : ahSort, ns = st.k === k ? { k, dir: -st.dir } : { k, dir: k === "n" ? 1 : -1 };
     if (c) ahCSort = ns; else if (b.dataset.t === "f") ahFSort = ns; else if (b.dataset.t === "n") ahNSort = ns; else ahSort = ns; renderAh(); }
-  else if (act === "ahtab") { ahTab = ["overview", "trends", "raw", "flip", "craft", "npc"].includes(b.dataset.v) ? b.dataset.v : "items"; ahLimit = 100; renderAh(); }
+  else if (act === "ahtab") { ahTab = ["overview", "trends", "raw", "flip", "craft", "npc", "watch"].includes(b.dataset.v) ? b.dataset.v : "items"; ahLimit = 100; renderAh(); }
   else if (act === "ahtwin") { ahTWin = [1, 6, 24].includes(+b.dataset.v) ? +b.dataset.v : 6; renderAh(); }
   else if (act === "ahcat") { const v = b.dataset.v || "";
     if (v && !v.includes(".")) { if (ahCat === v && ahOpenCats.has(v)) ahOpenCats.delete(v); else ahOpenCats.add(v); }
@@ -2859,6 +2872,8 @@ document.addEventListener("click", e => {
   else if (act === "login") openAuth("pick");
   else if (act === "authpick") openAuth("pass", { player: id });
   else if (act === "authclose") closeAuth();
+  else if (act === "notif") openAuth("notif");
+  else if (act === "ahfav" && id) { const p = myP(); if (p && !readOnly) save(p.id, { ahw: { [id]: ahWatch()[id] ? false : {} } }); }
   else if (act === "gchar") openCard(id);
   else if (act === "cmpswap") openCmp(cmpB, cmpA);
   else if (act === "talset") { talSet = b.dataset.v; renderGSheet(); }
@@ -2924,7 +2939,19 @@ document.addEventListener("change", e => {
   const t = e.target, act = t.dataset?.act, id = t.dataset?.id;
   if (t.id === "h-from") { hFrom = +t.value; return; }
   if (t.id === "h-to") { hTo = +t.value; return; }
-  if (act === "bres" && id) { setDoc("bets", id, { result: +t.value, resolvedAt: Date.now() }); t.blur(); return; }
+  if (act === "bres" && id) { myResolves.add(id); setDoc("bets", id, { result: +t.value, resolvedAt: Date.now() }); t.blur(); return; }
+  if (act === "notifon") {
+    notif.on = t.checked; notifSave();
+    if (t.checked && "Notification" in window && Notification.permission === "default") Notification.requestPermission().finally(drawAuth); else drawAuth();
+    if (t.checked) ahAlertPoll();
+    return;
+  }
+  if (act === "notifk") { notif[t.dataset.k] = t.checked; notifSave(); return; }
+  if ((act === "ahlo" || act === "ahhi") && id) { // alert limits in gold, stored in copper; empty = no alert
+    const p = myP(), raw = t.value.trim(), v = raw === "" ? null : Math.min(1e10, Math.round(Math.max(0, +raw) * 1e4)); // 1e10 copper = 1,000,000g, the server's cap
+    if (p && !readOnly && (v === null || isFinite(v))) save(p.id, { ahw: { [id]: { [act === "ahlo" ? "lo" : "hi"]: v } } });
+    return;
+  }
   if (!act || !id) return;
   if (act === "race") save(id, { main: { race: t.value } });
   else if (act === "role") save(id, { main: { role: t.value } });
@@ -4657,11 +4684,11 @@ function renderAh() {
   else if (!ahNamesP) ahLoad(h);
   const hb = AH_HOUSES.map(([id, t]) => `<button type="button" data-act="ahhouse" data-v="${id}" aria-pressed="${id === h}">${t}</button>`).join("");
   if ($("#ah-house").innerHTML !== hb) $("#ah-house").innerHTML = hb;
-  const tb = [["overview", "Overview"], ["trends", "Trends"], ["items", "Items"], ["raw", "Materials"], ["flip", "Vendor flip"], ["craft", "Guild crafting"], ["npc", "Craft → NPC"]].map(([v, t]) => `<button type="button" data-act="ahtab" data-v="${v}" aria-pressed="${ahTab === v}">${t}</button>`).join("");
+  const tb = [["overview", "Overview"], ["trends", "Trends"], ["items", "Items"], ["watch", "Watchlist"], ["raw", "Materials"], ["flip", "Vendor flip"], ["craft", "Guild crafting"], ["npc", "Craft → NPC"]].map(([v, t]) => `<button type="button" data-act="ahtab" data-v="${v}" aria-pressed="${ahTab === v}">${t}</button>`).join("");
   if ($("#ah-tab").innerHTML !== tb) $("#ah-tab").innerHTML = tb;
-  const craft = ahTab === "craft", raw = ahTab === "raw", flip = ahTab === "flip", npc = ahTab === "npc", ov = ahTab === "overview", trn = ahTab === "trends", items = ahTab === "items";
+  const craft = ahTab === "craft", raw = ahTab === "raw", flip = ahTab === "flip", npc = ahTab === "npc", ov = ahTab === "overview", trn = ahTab === "trends", items = ahTab === "items", watch = ahTab === "watch";
   $("#ah-items").hidden = !items; $("#ah-list").hidden = items;
-  $("#ah-cls").hidden = craft || raw || npc || ov || trn || items; $("#ah-prof").hidden = !craft && !npc; $("#ah-raw").hidden = !raw && !flip; $("#ahq").hidden = ov || trn;
+  $("#ah-cls").hidden = craft || raw || npc || ov || trn || items || watch; $("#ah-prof").hidden = !craft && !npc; $("#ah-raw").hidden = !raw && !flip; $("#ahq").hidden = ov || trn || watch;
   const rb = flip ? [["", "All"], ["prof", "Guild profession reagents"]].map(([v, t]) => `<button type="button" data-act="ahflipprof" data-v="${v}" aria-pressed="${ahFlipProf === !!v}">${t}</button>`).join("")
       + [0, 5, 10, 25].map(n => `<button type="button" data-act="ahflipmin" data-v="${n}" aria-pressed="${ahFlipMin === n}">${n ? `${n}%+` : "any margin"}</button>`).join("")
     : AH_RAW.map(([v, t]) => `<button type="button" data-act="ahraw" data-v="${v}" aria-pressed="${ahRaw === v}">${t}</button>`).join("");
@@ -4673,6 +4700,7 @@ function renderAh() {
     ...(npc ? [$("#ah-prof").value, ahNTarget, ahNAll, ahNSort.k, ahNSort.dir, ahStamp(ahLad[h]?.v), guild?.at, ...Object.values(grec).map(x => x.at), ...Object.values(gcat).map(x => x.at)] : []),
     ...(ov ? [ahOMode, ahStamp(ahTot[h]?.v), $("#ah-list").clientWidth] : []),
     ...(items ? [ahCat, ahQuick, ahPage, JSON.stringify(ahFilters()), [...ahOpenCats].join()] : []),
+    ...(items || watch ? [auth?.player, readOnly, JSON.stringify(ahWatch())] : []),
     ...(trn ? [ahTWin, ahStamp(ahBase[h + ":" + ahTWin]?.v), ahBase[h + ":" + ahTWin]?.v?.at] : []),
     ...(craft ? [$("#ah-prof").value, ahCSort.k, ahCSort.dir, guild?.at, ...Object.values(grec).map(x => x.at), ...Object.values(gcat).map(x => x.at)] : [])].join("|");
   renderAhItem();
@@ -4713,6 +4741,7 @@ function renderAh() {
     + tile("Items", fmtN(all.length))
     + tile("Below vendor price", fmtN(cheap), "an NPC pays more")}</div>`;
   if (items) { ahItemsRender(d, all, q); return; }
+  if (watch) { $("#ah-list").innerHTML = ahWatchHtml(d); return; }
   if (craft) { $("#ah-list").innerHTML = ahCraftHtml(d, q); return; }
   if (flip) { $("#ah-list").innerHTML = ahFlipHtml(d, all, q, cls); return; }
   if (npc) { $("#ah-list").innerHTML = ahNpcHtml(d, q); return; }
@@ -5121,7 +5150,7 @@ function ahItemsRender(d, all, q) {
     : `<th scope="col" class="num">${t}</th>`;
   const tr = (r, i) => { const ic = ahIcon(r.ic), cat = r.sc != null ? C[r.c + "." + r.sc] : r.c != null ? C[r.c] : "";
     const badges = (r.low ? `<span class="ah-badge low">running low</span>` : "") + (r.under != null ? `<span class="ah-badge under">${Math.round(-r.under * 100)}% below market</span>` : "");
-    return `<tr data-ahid="${r.id}"><th scope="row"><button type="button" class="ah-n" data-act="ahitem" data-id="${r.id}" style="--q:${AH_QC[r.q] || "var(--fg)"}">${ic ? `<img src="${ic}" alt="" loading="lazy">` : `<i></i>`}<span>${esc(r.n)}</span></button>
+    return `<tr data-ahid="${r.id}"><th scope="row">${ahStar(r.id)}<button type="button" class="ah-n" data-act="ahitem" data-id="${r.id}" style="--q:${AH_QC[r.q] || "var(--fg)"}">${ic ? `<img src="${ic}" alt="" loading="lazy">` : `<i></i>`}<span>${esc(r.n)}</span></button>
       <small class="ah-re">${esc(cat || "")}${badges}</small></th>
       <td class="num">${fmtCu(r.mn)}</td><td class="num">${r.ch1 == null ? "—" : ahPct(r.ch1)}</td><td class="num">${fmtCu(r.mk)}</td>
       <td class="num">${fmtN(r.qty)}</td><td class="num">${r.gone == null ? "—" : fmtN(r.gone)}</td>
@@ -5136,6 +5165,81 @@ function ahItemsRender(d, all, q) {
     + (needsFlow ? `<p class="note">“${esc(qv[1])}” uses the “gone” estimate, which is still ${F === "loading" ? "loading" : "building up: it needs two snapshots in a row"}. Showing all items for now.</p>` : "")
     + `<p class="gnote">Prices per unit. “1 h”: change in market price since the previous snapshot. “Gone in 24 h” and “Sell-through” are estimates${hours < 24 ? `: ${hours} of 24 h collected so far, the numbers will grow` : ""}. “Below market”: the cheapest lot is 30% or more below the market price. “Running low”: less than a quarter of what went in 24 hours is listed. Click an item to open its chart.</p>`;
 }
+// Auction watchlist: players/{id}.ahw = { itemId: { lo?, hi? } | false }, alert limits in copper against the minimum buyout.
+const AH_ALERT_HOUSE = 113; // price alerts watch our house (PvP Horde) whatever house the page shows
+const myP = () => auth ? players.find(p => p.id === auth.player) || null : null;
+const ahWatch = () => Object.fromEntries(Object.entries(myP()?.ahw || {}).filter(([k, v]) => v && typeof v === "object" && /^\d+$/.test(k)));
+const ahStar = id => { if (!myP() || readOnly) return "";
+  const on = !!ahWatch()[id];
+  return `<button type="button" class="ah-star" data-act="ahfav" data-id="${id}" aria-pressed="${on}" aria-label="${on ? "Remove from" : "Add to"} watchlist" title="${on ? "Remove from" : "Add to"} watchlist">${on ? "★" : "☆"}</button>`; };
+function ahWatchHtml(d) {
+  if (!myP()) return `<p class="empty">Log in to keep a watchlist: star items (☆) in “Items” and set price alerts here.</p>`;
+  const W = ahWatch(), ids = Object.keys(W);
+  if (!ids.length) return `<p class="empty">Your watchlist is empty. Star an item (☆) in “Items” or on its card to follow its price here.</p>`;
+  const h = ahHouse, at = d.now.at, N = ahNames?.items || {}, cur = d.now.d || {};
+  const P1 = ahGet("p1:" + h, at, "ah_before", { p_house: h, p_at: new Date(at - 6e4).toISOString() }), p1 = P1 && P1 !== "loading" && !P1.err ? P1.d || {} : {};
+  const spc = ahSparkNeed(h, at, ids.map(Number));
+  const gold = c => c == null ? "" : String(+(c / 1e4).toFixed(4));
+  const rows = ids.map(id => ({ id, n: N[id] || [], v: cur[id], w: W[id] })).sort((a, b) => String(a.n[0] || a.id).localeCompare(String(b.n[0] || b.id)));
+  const tr = ({ id, n, v, w }) => { const ic = ahIcon(n[6]), mn = v ? +v[0] : 0, o = p1[id];
+    const hit = mn && w.lo != null && mn <= w.lo ? `<span class="ah-badge under">at or below your limit</span>` : mn && w.hi != null && mn >= w.hi ? `<span class="ah-badge low">at or above your limit</span>` : "";
+    const lim = (act, val, lbl) => `<input class="ah-al" type="number" min="0" step="0.01" inputmode="decimal" placeholder="—" data-act="${act}" data-id="${id}" value="${gold(val)}" aria-label="${lbl} for ${esc(n[0] || "item " + id)}, gold">`;
+    return `<tr><th scope="row">${ahStar(+id)}<button type="button" class="ah-n" data-act="ahitem" data-id="${id}" style="--q:${AH_QC[n[1] ?? 1] || "var(--fg)"}">${ic ? `<img src="${ic}" alt="" loading="lazy">` : `<i></i>`}<span>${esc(n[0] || `Item #${id}`)}</span></button>${hit ? `<small class="ah-re">${hit}</small>` : ""}</th>
+      <td class="num">${v ? fmtCu(mn) : `<span class="z">not listed</span>`}</td><td class="num">${v && o && +o[0] ? ahPct((mn - o[0]) / o[0]) : "—"}</td><td class="num">${v ? fmtCu(v[1]) : "—"}</td>
+      <td class="num">${v ? fmtN(v[2]) : "—"}</td><td class="num">${id in spc.pts ? ahSpark(spc.pts[id]) : `<span class="ah-spk0">…</span>`}</td>
+      <td class="num">${lim("ahlo", w.lo, "Alert at or below")}</td><td class="num">${lim("ahhi", w.hi, "Alert at or above")}</td></tr>`; };
+  return `<div class="scroll"><table class="rtab ah-tab ah-wtab"><thead><tr><th scope="col">Item</th><th scope="col" class="num">Min. buyout</th><th scope="col" class="num">1 h</th><th scope="col" class="num">Market price</th>
+      <th scope="col" class="num">Listed</th><th scope="col" class="num">7 days</th><th scope="col" class="num">Alert at or below, g</th><th scope="col" class="num">Alert at or above, g</th></tr></thead>
+      <tbody>${rows.map(tr).join("")}</tbody></table></div>
+    <p class="gnote">Prices of the house shown above. Alerts compare the minimum buyout on the Horde auction with your limits after each hourly snapshot, while this site is open: turn them on under “Alerts” next to your name. Limits are in gold (0.15 = 15s); leave empty for no alert.</p>`;
+}
+// Alerts: browser notifications while the site is open (a background tab is enough); in a visible tab a message on the page.
+// Settings live in this browser (localStorage wf-notif), since a notification goes to one device anyway.
+const NOTIF_KINDS = [["price", "Watchlist price limits"], ["duel", "Your turn in Roll to Death"], ["orders", "Craft orders for you, and news on yours"], ["bets", "Your bets settled"]];
+let notif = (() => { try { return JSON.parse(localStorage.getItem("wf-notif")) || {}; } catch { return {}; } })(), nPrev = null;
+const myResolves = new Set(); // bets whose result I set myself in this tab: no alert about my own click
+const notifOn = k => !!notif.on && notif[k] !== false;
+function notifSave() { try { localStorage.setItem("wf-notif", JSON.stringify(notif)); } catch {} }
+function notify(kind, title, body, hash) {
+  if (!notifOn(kind)) return;
+  if (document.visibilityState === "visible" || !("Notification" in window) || Notification.permission !== "granted") {
+    const t = $("#toast"); toast((t.hidden ? "" : t.textContent + "\n") + `${title}. ${body}`); return; }
+  try { const n = new Notification(title, { body, tag: kind + ":" + title }); n.onclick = () => { window.focus(); if (hash) location.hash = hash; n.close(); }; }
+  catch { toast(`${title}. ${body}`); }
+}
+function notifyCheck() { // compares with the last look and reports what changed for me; the first look after loading only sets the baseline
+  const p = myP();
+  if (!p || !loaded || readOnly) { nPrev = null; return; }
+  const me = p.id, my = [p.char, ...altsOf(p)].filter(Boolean);
+  const can = o => my.some(sl => (grec[sl]?.r?.[o.prof] || []).some(id => String(id) === String(o.rid)));
+  const cur = { me,
+    duel: new Map(rolls.filter(g => !g.loser && (g.a === me || g.b === me) && drState(g).turn === me && !(g.a === me && !drState(g).n)).map(g => [g.id + ":" + drState(g).n, g])), // not a duel I just created
+    order: new Map(orders.filter(o => (o.by !== me && o.st === "open" && can(o)) || (o.by === me && o.st !== "open")).map(o => [o.id + ":" + o.st, o])),
+    bet: new Map(bets.filter(b => Number.isInteger(b.picks?.[me]) && b.picks[me] >= 0 && Number.isInteger(b.result) && b.result >= 0).map(b => [b.id + ":" + b.result, b])) };
+  if (nPrev?.me === me) {
+    for (const [k, g] of cur.duel) if (!nPrev.duel.has(k)) notify("duel", "Your turn in Roll to Death", `Against ${nameOf(g.a === me ? g.b : g.a)}: roll 1–${drState(g).max}.`, "#tavern");
+    for (const [k, o] of cur.order) if (!nPrev.order.has(k)) notify("orders",
+      o.by !== me ? "A craft order you can make" : o.st === "taken" ? "Your craft order was taken" : "Your craft order is done",
+      o.by !== me ? `${nameOf(o.by)} wants ${o.n || "an item"}.` : `${o.n || "Your item"}${o.taker ? ", by " + nameOf(o.taker) : ""}.`, "#recipes");
+    for (const [k, b] of cur.bet) if (!nPrev.bet.has(k) && !myResolves.has(b.id)) notify("bets", b.picks[me] === b.result ? "You called it!" : "Your bet lost", `${b.q} Result: ${(b.opts || [])[b.result] ?? "?"}.`, "#bets");
+  }
+  nPrev = cur;
+}
+async function ahAlertPoll() { // after each hourly snapshot: did a watched price cross a limit? Reported once per crossing.
+  const p = myP(), W = ahWatch(), ids = Object.keys(W).filter(id => W[id].lo != null || W[id].hi != null);
+  if (!p || !dbRef || !notifOn("price") || !ids.length) return;
+  const r = await dbRef.call("ah_watch", { p_house: AH_ALERT_HOUSE, p_ids: ids.map(Number) }).catch(() => null);
+  if (!r?.at) return;
+  const sk = "wf-nprice:" + p.id; let seen = {}; try { seen = JSON.parse(localStorage.getItem(sk)) || {}; } catch {}
+  for (const id of ids) {
+    const v = r.d?.[id], mn = v ? +v[0] : 0, w = W[id], name = r.n?.[id] || `Item #${id}`;
+    const st = !mn ? "" : w.lo != null && mn <= w.lo ? "lo:" + w.lo : w.hi != null && mn >= w.hi ? "hi:" + w.hi : "";
+    if (st && seen[id] !== st) notify("price", `${name}: ${fmtCuT(mn)}`, st.startsWith("lo") ? `At or below your limit of ${fmtCuT(w.lo)}.` : `At or above your limit of ${fmtCuT(w.hi)}.`, "#ah/" + id);
+    seen[id] = st;
+  }
+  try { localStorage.setItem(sk, JSON.stringify(seen)); } catch {}
+}
+setInterval(ahAlertPoll, 10 * 6e4); // snapshots are hourly; checking every 10 minutes catches each one soon enough
 function renderAhItem() {
   const el = $("#ah-item"), h = ahHouse, d = ahData[h];
   if (!ahSel) { if (ahItemDrawn) { el.innerHTML = ""; ahItemDrawn = ""; } return; }
@@ -5146,7 +5250,7 @@ function renderAhItem() {
       .catch(() => { ahHist[k] = { err: true }; renderAh(); });
   }
   const W = Math.max(280, Math.round(el.clientWidth) || 680);
-  const key = [k, H === "loading" ? "l" : H ? (H.h?.length || 0) + ":" + (H.d?.length || 0) : "", ahMode, d?.now?.at, !!ahNames, W].join("|");
+  const key = [k, H === "loading" ? "l" : H ? (H.h?.length || 0) + ":" + (H.d?.length || 0) : "", ahMode, d?.now?.at, !!ahNames, W, auth?.player, !!ahWatch()[ahSel]].join("|");
   if (key === ahItemDrawn) return;
   ahItemDrawn = key;
   const n = ahNames?.items?.[ahSel] || [], C = ahNames?.classes || {}, ic = ahIcon(n[6]);
@@ -5172,7 +5276,7 @@ function renderAhItem() {
   el.innerHTML = `<div class="ah-card">
     <div class="ah-head">${ic ? `<img src="${ic}" alt="" loading="lazy">` : ""}<div><h3 style="--q:${AH_QC[n[1] ?? 1] || "var(--fg)"}">${esc(n[0] || `Item #${ahSel}`)}</h3>
       <small>${esc(meta.join(" · "))}${meta.length ? " · " : ""}<a href="https://www.wowhead.com/forever/item=${ahSel}" target="_blank" rel="noopener">Wowhead ↗</a></small></div>
-      <button type="button" class="glink ah-x" data-act="ahclose" aria-label="Close item">✕</button></div>
+      ${ahStar(ahSel)}<button type="button" class="glink ah-x" data-act="ahclose" aria-label="Close item">✕</button></div>
     ${cur ? `<div class="gtiles ah-tiles">${tile("Min. buyout", fmtCu(cur[0])) + tile("Market price", fmtCu(cur[1]), old ? `${ahPct((cur[1] - old[1]) / old[1])} in 24 h` : "")
       + tile("Listed", `${fmtN(cur[2])} units`, `${fmtN(cur[3])} ${plural(+cur[3], "lot", "lots", "lots")}`)
       + (week.length > 1 ? tile("Min. price, 7 days", `${fmtCu(Math.min(...week))} – ${fmtCu(Math.max(...week))}`) : "")
@@ -5296,7 +5400,7 @@ async function boot() {
   render();
   const db = await window.WFStore.db();
   if (!db) { offline = true; loaded = true; render(); return; }
-  dbRef = db; wantLazy();
+  dbRef = db; wantLazy(); setTimeout(ahAlertPoll, 15e3);
   writeCheck = true;
   presence = db.presence(list => { online = list; render(); });
   restoreLogin();

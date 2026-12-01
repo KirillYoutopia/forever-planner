@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-01 (auction watchlist and alerts)
+
+- Auction: star (☆) any item in "Items" or on its card to add it to your new "Watchlist" tab: minimum buyout, 1-hour change, market price, units listed, 7-day sparkline, and two price limits per item (alert at or below / at or above, in gold).
+- Alerts: turn them on under "Alerts" next to your name. While the site is open (a background tab is enough) you get a browser notification for watchlist price limits (checked against each hourly Horde snapshot, once per crossing), your turn in Roll to Death, craft orders you can make and news on your own orders, and your settled bets. In a visible tab they appear as a message on the page. Settings are per browser.
+
 ## 2026-12-01 (item level and GearScore back)
 
 - Item level and GearScore show again. Blizzard stopped sending item levels around 25 Nov; the hourly sync now reads each item's level from Blizzard's item data and averages the equipped ones. Some new WoW Forever items are missing from that data, so a few items have no level and GearScore can be slightly low (explained on the column headers).
