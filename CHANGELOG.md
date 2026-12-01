@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-01 (item level and GearScore back)
+
+- Item level and GearScore show again. Blizzard stopped sending item levels around 25 Nov; the hourly sync now reads each item's level from Blizzard's item data and averages the equipped ones. Some new WoW Forever items are missing from that data, so a few items have no level and GearScore can be slightly low (explained on the column headers).
+- The account controls in the sidebar (desktop) are a tidy bottom bar now and no longer cover the menu.
+
 ## 2026-11-23 (English interface)
 
 - The whole site is now in English (the group plays the English client): menus, pages, dates (22 Nov), numbers (7,040), money (12g 34s). Text the players wrote themselves (bets, goals, tasks) stays as written; older Hall of Fame entries are shown in English.

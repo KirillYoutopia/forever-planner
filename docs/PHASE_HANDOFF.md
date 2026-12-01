@@ -23,6 +23,14 @@ errors, no Cyrillic left except stored data). Kept in Russian on purpose: `BET_C
 `BET_CAT_EN`); old Hall of Fame titles are shown through `fameTitle()` (regex map `FAME_RU`); players' own text (bets, goals, tasks).
 `plural()` now takes English forms (one / many). CLAUDE.md updated accordingly.
 
+**2026-12-01**: item level / GearScore fixed (Blizzard dropped `equipped_item_level` and item `level` ~25 Nov): `bnet_item_lvl`
+cache + `bnet_item_lvl_fill()` + `bnet_avg_ilvl()`, wired into `guild_sync` and `watch_fetch`; applied live by string
+replacement on the live definitions, whitespace-stripped md5 of both functions equals supabase.sql. Cache prefilled (287 item
+ids, ~60 not in Blizzard's data -> lvl 0). User chose Blizzard only, no Wowhead fallback. Security advisors: nothing new.
+GitHub Actions: dims.yml runs on schedule daily (9-12 h late); ah.yml scheduled runs only 2-3 a day, the `ah-watchdog` pg_cron
+job dispatches the rest (24 snapshots / 24 h): suggest keeping the watchdog for good (not yet decided by the user).
+All 5 accounts changed the start password. Sidebar account controls are now the sidebar's bottom bar (desktop).
+
 **Open, in the user's order:**
 1. (done: English UI, see above)
 2. Menu: proposal 17 → 13 items (merge Обзор+По дням, Дуэли+Ставки, Календарь+Скоро; «Карточка игрока» → «Персонажи»; drop

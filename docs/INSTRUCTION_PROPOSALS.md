@@ -2,6 +2,19 @@
 
 Proposed changes to CLAUDE.md files. Not active until approved.
 
+## 2026-12-01: project CLAUDE.md, item levels (PROPOSED)
+
+**Reason:** around 2026-11-25 Blizzard's API stopped returning `equipped_item_level` and each equipped item's `level`; the sync
+now fills them from Blizzard's static item data (applied live 2026-12-01 with the user's approval). The user decided item
+levels come from Blizzard only (no Wowhead fallback).
+
+**Affected file:** `CLAUDE.md` (project)
+
+**Proposed wording:** in the `gchars/{slug}` bullet, after "Icon URLs are cached in the hidden `bnet_icons` table.", add:
+```
+Item levels: Blizzard no longer sends them (since ~2026-11-25). `bnet_item_lvl_fill()` caches each item's level from Blizzard's static item data (`static-forever`, then `static-classic1x`; 0 = in neither, many new Forever items) in the hidden `bnet_item_lvl`; `ilvl` = `bnet_avg_ilvl(items)`, the average of the equipped items with a known level. Blizzard only, by the owner's choice (no Wowhead fallback).
+```
+
 ## 2026-11-23: project CLAUDE.md, stricter write rules, lazy collections, English UI (APPROVED 2026-11-23; items 1–5 APPLIED 2026-11-23, item 6 SUPERSEDED: on 2026-11-23 the user chose English as the only UI language instead of a switch, applied directly to CLAUDE.md)
 
 **Reason:** `patch_doc` rules changed (applied live 2026-11-23, approved by the user); `store.js` now loads `gcat` and
