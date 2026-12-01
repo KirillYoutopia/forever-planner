@@ -31,6 +31,14 @@ GitHub Actions: dims.yml runs on schedule daily (9-12 h late); ah.yml scheduled 
 job dispatches the rest (24 snapshots / 24 h): suggest keeping the watchdog for good (not yet decided by the user).
 All 5 accounts changed the start password. Sidebar account controls are now the sidebar's bottom bar (desktop).
 
+**2026-12-01 (later)**: auction watchlist + alerts (option A, site open only). `players.ahw` validated by `patch_doc`
+(12/12 cases in a rolled-back live test, row cap included), RPC `ah_watch` (~110 ms). Applied live (patch_doc by string
+replacement, comment-stripped md5 equals supabase.sql). Discord delivery (option C) is planned for a later session.
+**Next performance task**: `ah_spark` takes ~2.7 s against anon's 3 s statement_timeout, so 7-day sparklines (Items list and
+Watchlist) often fail with HTTP 500 when several people have the site open (`ah_flow24` ~0.4 s, fine). A rewrite with per-key
+access was much slower (36 s); it needs a precomputed narrow store (e.g. per item and hour, or a sparkline cache refreshed by
+`ah_publish`).
+
 **Open, in the user's order:**
 1. (done: English UI, see above)
 2. Menu: proposal 17 → 13 items (merge Обзор+По дням, Дуэли+Ставки, Календарь+Скоро; «Карточка игрока» → «Персонажи»; drop
