@@ -881,7 +881,11 @@ select { background: var(--cell); border: 1px solid var(--line); border-radius: 
 .kute { min-height: 0; padding: 5px 12px; font-size: 12px; }
 /* logged in: account controls tucked into the bottom-left corner (secondary feature) */
 @media (min-width: 900px) {
-  .foot:not(.out) { position: fixed; left: 12px; bottom: 8px; z-index: 21; max-width: 208px; padding: 0; justify-content: flex-start; gap: 6px 12px; font-size: 12px; }
+  /* the sidebar's own bottom bar: the menu scrolls under it instead of showing through */
+  .foot:not(.out) { position: fixed; left: 0; bottom: 0; z-index: 21; width: 231px; padding: 10px 22px 12px; justify-content: flex-start; gap: 4px 14px; font-size: 12px;
+    background: var(--material); -webkit-backdrop-filter: blur(30px) saturate(180%); backdrop-filter: blur(30px) saturate(180%); border-top: 1px solid var(--line); }
+  .foot:not(.out) > span { flex-basis: 100%; }
+  body:has(.foot:not(.out)) .side { padding-bottom: 92px; }
 }
 .on-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; font-size: 13px; }
 .on-lbl { font-weight: 700; }
@@ -2621,7 +2625,7 @@ function renderAuth() {
   foot.classList.toggle("out", !auth);
   if (!auth) { foot.innerHTML = `<button type="button" class="btn kute" data-act="login" ${offline ? "disabled" : ""}>I'm kute expat</button>`; return; }
   const html = `<span>You: <b>${esc(nameOf(auth.player))}</b>${auth.admin ? ` <span class="adm">admin</span>` : ""}</span>
-     ${auth.mustChange ? `<button type="button" class="link warn" data-act="pwd">Change your initial password</button>` : `<button type="button" class="link" data-act="pwd">Change password</button>`}
+     ${auth.mustChange ? `<button type="button" class="link warn" data-act="pwd">Change your initial password</button>` : `<button type="button" class="link" data-act="pwd" title="Change password">Password</button>`}
      ${auth.admin ? `<button type="button" class="link" data-act="admin">Manage</button>` : ""}
      <button type="button" class="link" data-act="logout">Log out</button>`;
   foot.innerHTML = html;
@@ -3189,6 +3193,9 @@ function renderNews() {
 }
 // Full roster as a table, like the old TBC dashboard: the overview filters and the 10+/all switch apply, headers sort, the box above searches by name.
 let rSort = { k: "", dir: 1 }; // k "": core → twinks → guild, then level
+// Since ~25 Nov 2026 Blizzard sends no item levels: the server takes them from Blizzard's item data, which lacks some new Forever items.
+const R_TIPS = { il: "Average level of the equipped items whose level Blizzard's item data knows (some new Forever items are missing there)",
+  gs: "GearScore from the equipped items with a known item level; items without one count as 0, so it can be a little low" };
 const R_COLS = [["name", "Character"], ["cls", "Class"], ["race", "Race"], ["lvl", "Lvl"], ["il", "ilvl"], ["gs", "GS"], ["spec", "Talents"], ["ench", "Enchants"], ["hk", "HK"], ["rank", "Rank"], ["since", "In guild"], ["seen", "Last online"]];
 const R_ASC = ["name", "cls", "race", "spec", "ench", "rank", "seen"]; // these sort ascending on the first click, the rest descending
 const enchOf = c => { // {n enchanted, of enchantable}; null until a sync has stored enchantments (gender came with it)
@@ -3227,7 +3234,7 @@ function renderRoster(g, list, core, alt, owner, delta) {
       <td class="${r.seen != null && r.seen >= IDLE_DAYS ? "idle" : ""}">${r.seen == null ? "—" : ago(r.seen)}</td></tr>`;
   };
   $("#groster").innerHTML = (ovOn() || q ? `<p class="ovnote">Showing ${rows.length} of ${list.length}.${ovOn() ? ` <button type="button" class="glink" data-act="ovclr">Clear filters</button>` : ""}</p>` : "")
-    + (rows.length ? `<div class="scroll"><table class="rtab"><thead><tr>${R_COLS.map(([k, t]) => `<th scope="col"${rSort.k === k ? ` aria-sort="${rSort.dir > 0 ? "ascending" : "descending"}"` : ""}><button type="button" data-act="rsort" data-k="${k}">${t}${rSort.k === k ? (rSort.dir > 0 ? " ↑" : " ↓") : ""}</button></th>`).join("")}</tr></thead>
+    + (rows.length ? `<div class="scroll"><table class="rtab"><thead><tr>${R_COLS.map(([k, t]) => `<th scope="col"${R_TIPS[k] ? ` title="${R_TIPS[k]}"` : ""}${rSort.k === k ? ` aria-sort="${rSort.dir > 0 ? "ascending" : "descending"}"` : ""}><button type="button" data-act="rsort" data-k="${k}">${t}${rSort.k === k ? (rSort.dir > 0 ? " ↑" : " ↓") : ""}</button></th>`).join("")}</tr></thead>
       <tbody>${rows.map(tr).join("")}</tbody></table></div>` : `<p class="empty">No one matches the filter.</p>`)
     + `<p class="gnote">Blizzard API data, updated hourly; the level changes after the character logs out. Click a header to sort, again to reverse, a third time to restore the usual order. “In guild”: days by our snapshots (since ${g.days[0] ? dayShort(g.days[0].id) : "—"}). Rank: the guild rank number; the API gives no rank names.${ovAll ? "" : ` Characters below level ${G_MIN} are hidden by the “${G_MIN}+” switch above.`}</p>`;
 }

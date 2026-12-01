@@ -498,6 +498,12 @@ delete from public.bnet_display where v < 2;
 create table if not exists public.bnet_icons (id bigint primary key, icon text not null);
 alter table public.bnet_icons enable row level security;
 revoke all on public.bnet_icons from anon, authenticated;
+-- 2026-12-01: item level per item id. Around 25 Nov Blizzard stopped sending equipped_item_level (profile) and level (each
+-- equipped item), so both come from Blizzard's static item data now. lvl 0 = the item is in neither namespace (not asked
+-- again); many new Forever items are missing there, and by the owner's choice no other source is used for item levels.
+create table if not exists public.bnet_item_lvl (id bigint primary key, lvl smallint not null, at timestamptz not null default now());
+alter table public.bnet_item_lvl enable row level security;
+revoke all on public.bnet_item_lvl from anon, authenticated;
 
 -- 2026-11-14: "Рецепты" tab: who in the guild can craft what.
 -- Hidden cache of every recipe seen: its profession, category (from the profession's recipe catalogue) and details.
@@ -685,6 +691,35 @@ returns jsonb language sql immutable as $$
   || jsonb_strip_nulls(jsonb_build_object('tlx', (select t from jsonb_path_query(b, 'lax $.specialization_groups[*].specializations[*].talents[*]') t limit 1)))
 $$;
 revoke execute on function public.bnet_talents(jsonb) from public, anon, authenticated;
+
+-- 2026-12-01: fill bnet_item_lvl for up to p_max missing item ids. WoW Forever items are in static-forever, the classic
+-- ones (e.g. Lightforge Helm) only in static-classic1x. A failed request (not 200/404) inserts nothing, so it is retried later.
+create or replace function public.bnet_item_lvl_fill(p_region text, p_hdr http_header[], p_ids bigint[], p_max int)
+returns int language plpgsql security definer set search_path = public, extensions as $$
+declare mid bigint; ns text; st int; body text; lv int; ok boolean; n int := 0;
+begin
+  for mid in select distinct x from unnest(p_ids) x where x is not null and not exists (select 1 from bnet_item_lvl l where l.id = x) loop
+    exit when n >= p_max;
+    n := n + 1; lv := null; ok := true;
+    foreach ns in array array['static-forever-', 'static-classic1x-'] loop
+      select h.status, h.content into st, body from http(('GET',
+        format('https://%s.api.blizzard.com/data/wow/item/%s?namespace=%s%s&locale=en_US', p_region, mid, ns, p_region), p_hdr, null, null)::http_request) h;
+      if st = 200 then lv := (body::jsonb->>'level')::int; exit; end if;
+      if st <> 404 then ok := false; exit; end if;
+    end loop;
+    if ok then insert into bnet_item_lvl (id, lvl) values (mid, coalesce(lv, 0)) on conflict (id) do nothing; end if;
+  end loop;
+  return n;
+end $$;
+revoke execute on function public.bnet_item_lvl_fill(text, http_header[], bigint[], int) from public, anon, authenticated;
+
+-- 2026-12-01: a character's item level = the average level of the equipped items we know (shirt and tabard left out).
+-- Computed here because Blizzard no longer sends equipped_item_level; null when no item level is known yet.
+create or replace function public.bnet_avg_ilvl(p_items jsonb) returns int language sql immutable set search_path = public as $$
+  select round(avg((e.value->>'lvl')::numeric))::int from jsonb_each(case when jsonb_typeof(p_items) = 'object' then p_items else '{}'::jsonb end) e
+  where e.key not in ('SHIRT', 'TABARD') and e.value->>'lvl' ~ '^[0-9]+$' and (e.value->>'lvl')::int > 0
+$$;
+revoke execute on function public.bnet_avg_ilvl(jsonb) from public, anon, authenticated;
 
 -- 2026-11-20: talent trees for the character card, from Wowhead's WoW Forever talent calculator data (Blizzard has no
 -- talent layout API for Classic-era; its talent ids differ, learned talents are matched by spell id). One doc, refreshed at most once a week by guild_sync:
@@ -967,8 +1002,13 @@ begin
       exception when others then
         raise warning 'guild_sync: % model skipped: %', ch, sqlerrm;
       end;
+      begin  -- 2026-12-01: item levels, see bnet_item_lvl; a failure here must not cost the rest of the sheet
+        perform bnet_item_lvl_fill(region, hdr, array(select (i->'item'->>'id')::bigint from jsonb_array_elements(coalesce(eq->'equipped_items', '[]'::jsonb)) i
+                                        where i->'item'->>'id' ~ '^[0-9]+$'), 10);
+      exception when others then raise warning 'item levels skipped: %', sqlerrm;
+      end;
       select coalesce(jsonb_object_agg(i->'slot'->>'type', jsonb_strip_nulls(jsonb_build_object(
-               'id', i->'item'->'id', 'name', i->'name', 'q', i->'quality'->'type', 'lvl', i->'level'->'value', 'icon', nullif(b.icon, ''), 'tip', bnet_item_tip(i),
+               'id', i->'item'->'id', 'name', i->'name', 'q', i->'quality'->'type', 'lvl', coalesce(i->'level'->'value', to_jsonb(nullif(l.lvl, 0))), 'icon', nullif(b.icon, ''), 'tip', bnet_item_tip(i),
                -- 2026-11-16: permanent enchantment, e.g. "Intellect +6"
                'en', (select string_agg(regexp_replace(x->>'display_string', '^Enchanted: ', ''), '; ')
                       from jsonb_array_elements(case when jsonb_typeof(i->'enchantments') = 'array' then i->'enchantments' else '[]'::jsonb end) x
@@ -976,9 +1016,10 @@ begin
         into items
       from jsonb_array_elements(coalesce(eq->'equipped_items', '[]'::jsonb)) i
       left join bnet_icons b on b.id = (i->'media'->>'id')::bigint
+      left join bnet_item_lvl l on l.id = (i->'item'->>'id')::bigint
       where i->'slot'->>'type' is not null;
       insert into docs (coll, id, data) values ('gchars', ch, jsonb_strip_nulls(jsonb_build_object(
-        'at', now_ms, 'ilvl', pr->'equipped_item_level', 'ruleset', pr->'ruleset'->'name', 'login', pr->'last_login_timestamp',
+        'at', now_ms, 'ilvl', coalesce(pr->'equipped_item_level', to_jsonb(bnet_avg_ilvl(items))), 'ruleset', pr->'ruleset'->'name', 'login', pr->'last_login_timestamp',
         'img', coalesce((select a->'value' from jsonb_array_elements(md->'assets') a where a->>'key' = 'main-raw' limit 1),
                         (select d.data->'img' from docs d where d.coll = 'gchars' and d.id = ch)),
         'avatar', coalesce((select a->'value' from jsonb_array_elements(md->'assets') a where a->>'key' = 'avatar' limit 1),
@@ -1368,14 +1409,20 @@ begin
         on conflict (id) do nothing;
       end if;
     end loop;
+    begin  -- 2026-12-01: item levels, see bnet_item_lvl; a failure here must not cost the rest of the sheet
+      perform bnet_item_lvl_fill(w.region, hdr, array(select (i->'item'->>'id')::bigint from jsonb_array_elements(coalesce(eq->'equipped_items', '[]'::jsonb)) i
+                                      where i->'item'->>'id' ~ '^[0-9]+$'), 10);
+    exception when others then raise warning 'item levels skipped: %', sqlerrm;
+    end;
     select coalesce(jsonb_object_agg(i->'slot'->>'type', jsonb_strip_nulls(jsonb_build_object(
-             'id', i->'item'->'id', 'name', i->'name', 'q', i->'quality'->'type', 'lvl', i->'level'->'value', 'icon', nullif(b.icon, ''), 'tip', bnet_item_tip(i),
+             'id', i->'item'->'id', 'name', i->'name', 'q', i->'quality'->'type', 'lvl', coalesce(i->'level'->'value', to_jsonb(nullif(l.lvl, 0))), 'icon', nullif(b.icon, ''), 'tip', bnet_item_tip(i),
              'en', (select string_agg(regexp_replace(x->>'display_string', '^Enchanted: ', ''), '; ')
                     from jsonb_array_elements(case when jsonb_typeof(i->'enchantments') = 'array' then i->'enchantments' else '[]'::jsonb end) x
                     where x->'enchantment_slot'->>'type' = 'PERMANENT' and coalesce(x->>'display_string', '') <> '')))), '{}'::jsonb)
       into items
     from jsonb_array_elements(coalesce(eq->'equipped_items', '[]'::jsonb)) i
     left join bnet_icons b on b.id = (i->'media'->>'id')::bigint
+    left join bnet_item_lvl l on l.id = (i->'item'->>'id')::bigint
     where i->'slot'->>'type' is not null;
   end if;
   -- talents: points per tree (sp / sp2) and learned talents (tl / tl2), as for the guild
@@ -1450,7 +1497,7 @@ begin
     img := coalesce((select a->'value' from jsonb_array_elements(coalesce(body::jsonb->'assets', '[]'::jsonb)) a where a->>'key' = 'main-raw' limit 1), img);
   end if;
   -- today's snapshot for the day-by-day charts (the same keys as glevels/{day}), the last 120 days kept
-  hist := coalesce(old->'hist', '{}'::jsonb) || jsonb_build_object(day, jsonb_strip_nulls(jsonb_build_object('lv', pr->'level', 'il', pr->'equipped_item_level',
+  hist := coalesce(old->'hist', '{}'::jsonb) || jsonb_build_object(day, jsonb_strip_nulls(jsonb_build_object('lv', pr->'level', 'il', coalesce(pr->'equipped_item_level', to_jsonb(bnet_avg_ilvl(items))),
     'qd', qdone, 'hk', pvp->'hk', 'dt', (select e->2 from jsonb_array_elements(coalesce(ast, '[]'::jsonb)) e where e->>1 = 'Total deaths' limit 1),
     'pd', (select e->2 from jsonb_array_elements(coalesce(ast, '[]'::jsonb)) e where e->>1 = 'Total deaths from other players' limit 1),
     'pr', (select jsonb_object_agg(e.key, e.value->'s') from jsonb_each(coalesce(profs, '{}'::jsonb)) e),
@@ -1459,7 +1506,7 @@ begin
   select coalesce(jsonb_object_agg(k, v), '{}'::jsonb) into hist from (select key k, value v from jsonb_each(hist) order by key desc limit 120) x;
   d := jsonb_strip_nulls(jsonb_build_object('at', now_ms, 'label', w.label, 'region', w.region, 'name', pr->'name', 'surname', pr->'surname',
     'level', pr->'level', 'cls', coalesce(pr->'character_class'->'id', pr->'playable_class'->'id'), 'race', coalesce(pr->'race'->'id', pr->'playable_race'->'id'),
-    'faction', pr->'faction'->'type', 'ilvl', pr->'equipped_item_level', 'avatar', avatar, 'img', img, 'items', items, 'st', stt, 'pvp', pvp, 'profs', profs,
+    'faction', pr->'faction'->'type', 'ilvl', coalesce(pr->'equipped_item_level', to_jsonb(bnet_avg_ilvl(items))), 'avatar', avatar, 'img', img, 'items', items, 'st', stt, 'pvp', pvp, 'profs', profs,
     'ast', ast, 'achn', achn, 'ach', ach, 'reps', reps, 'q', jsonb_build_object('done', qdone), 'hist', hist,
     'ruleset', pr->'ruleset'->'name', 'login', pr->'last_login_timestamp', 'gender', pr->'gender'->'type',
     'sp', coalesce(spz->'sp', old->'sp'), 'sp2', case when spz is null then old->'sp2' else spz->'sp2' end,
