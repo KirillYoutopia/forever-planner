@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="color-scheme" content="dark">
+<title>Kute Expats · Guild Hall (preview)</title>
+<!-- Homepage V3: a parallel, opt-in preview. It shares no CSS or JS with index.html; it only reuses config.js and store.js read-only. -->
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230b1017'/%3E%3Cpath d='M16 5l3 8h8l-6.5 5 2.5 8-7-5-7 5 2.5-8L5 13h8z' fill='%23e0ab4a'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="v3/homepage-v3.css">
+</head>
+<body class="v3">
+<a class="v3-skip" href="#v3-main">Skip to content</a>
+
+<header class="v3-hero">
+  <div class="v3-hero__in">
+    <div class="v3-hero__id">
+      <svg class="v3-crest" viewBox="0 0 64 72" aria-hidden="true" focusable="false">
+        <path d="M32 3 L59 12 V36 C59 52 47 63 32 69 C17 63 5 52 5 36 V12 Z" fill="var(--v3-surface)" stroke="var(--v3-gold)" stroke-width="2.5"/>
+        <path d="M32 9 L53 16 V36 C53 48 44 57 32 62 C20 57 11 48 11 36 V16 Z" fill="none" stroke="var(--v3-gold)" stroke-opacity=".35" stroke-width="1"/>
+        <path d="M32 20 l3.6 9.4 h10 l-8 6.1 3 9.6 -8.6 -6 -8.6 6 3 -9.6 -8 -6.1 h10 z" fill="var(--v3-gold)"/>
+      </svg>
+      <div>
+        <p class="v3-eyebrow">WoW Forever · EU · PvP Horde</p>
+        <h1 class="v3-title">Kute Expats</h1>
+        <p class="v3-tagline">Our guild hall: every character, every level, straight from the armory.</p>
+      </div>
+    </div>
+    <dl class="v3-metrics" id="v3-metrics" aria-busy="true">
+      <div class="v3-metric"><dt>Members</dt><dd><b>—</b><small>Loading…</small></dd></div>
+      <div class="v3-metric"><dt>Characters</dt><dd><b>—</b><small>Loading…</small></dd></div>
+      <div class="v3-metric"><dt>Levels gained · 7d</dt><dd><b>—</b><small>Loading…</small></dd></div>
+    </dl>
+  </div>
+  <p class="v3-hero__foot"><span id="v3-sync" role="status">Connecting to the guild database…</span><a href="./">Open the current site</a></p>
+</header>
+
+<div class="v3-switch" role="tablist" aria-label="Homepage sections">
+  <button type="button" role="tab" id="v3-tab-roster" aria-controls="v3-roster" aria-selected="true">Roster</button>
+  <button type="button" role="tab" id="v3-tab-activity" aria-controls="v3-activity" aria-selected="false" tabindex="-1">Activity</button>
+</div>
+
+<main id="v3-main" class="v3-cols" tabindex="-1">
+  <section class="v3-panel v3-roster" id="v3-roster" role="tabpanel" aria-labelledby="v3-h-roster">
+    <div class="v3-panel__head"><h2 id="v3-h-roster">Guild roster</h2><span class="v3-cap" id="v3-roster-cap"></span></div>
+    <div id="v3-roster-body"><p class="v3-empty">Loading the roster…</p></div>
+  </section>
+
+  <section class="v3-panel v3-activity" id="v3-activity" role="tabpanel" aria-labelledby="v3-h-activity" data-off>
+    <div class="v3-panel__head"><h2 id="v3-h-activity">Activity</h2></div>
+    <div id="v3-feed">
+      <div class="v3-feed-empty">
+        <svg viewBox="0 0 48 48" aria-hidden="true" focusable="false"><circle cx="24" cy="24" r="21" fill="none" stroke="currentColor" stroke-width="1.5" stroke-dasharray="3 5"/><path d="M24 13v12l7 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        <h3>No activity yet</h3>
+        <p>The feed reads from a dedicated guild activity log that isn't switched on yet. Once it is, level milestones and roster changes detected in Blizzard's daily snapshots will appear here automatically.</p>
+        <p>Until then nothing is shown here: no sample or made-up events.</p>
+        <a class="v3-link" href="./#guild">See day-by-day progress on the current site</a>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="v3-foot">
+  <p>Homepage preview. The current site is unchanged at <a href="./">the usual address</a>. Data: Blizzard API, synced hourly; daily snapshots use Paris time.</p>
+</footer>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.min.js"></script>
+<script src="config.js"></script>
+<script src="store.js"></script>
+<script src="v3/homepage-v3.js"></script>
+</body>
+</html>
