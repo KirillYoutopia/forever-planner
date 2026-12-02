@@ -1257,7 +1257,7 @@ select, .add input, .rtools input, .rf select, .rf input { border-radius: var(--
 .ah-sidebox summary { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); font-weight: 700; cursor: pointer; padding: 4px 0; }
 .ah-cat { display: flex; justify-content: space-between; gap: 8px; width: 100%; border: 0; background: none; padding: 5px 8px; border-radius: var(--radius-sm); font: inherit; font-size: 13px; color: var(--fg); text-align: left; cursor: pointer; }
 .ah-cat:hover { background: var(--cell); } .ah-cat[aria-pressed="true"] { color: var(--accent); background: var(--cell); font-weight: 600; }
-.ah-cat.sub { padding-left: 22px; font-size: 12.5px; } .ah-cat small { color: var(--muted); font-variant-numeric: tabular-nums; }
+.ah-cat.ah-sub { padding-left: 22px; font-size: 12.5px; } .ah-cat small { color: var(--muted); font-variant-numeric: tabular-nums; }
 .ah-quick { margin-bottom: 10px; } .ah-filt { margin-bottom: 10px; }
 .ah-fgrid { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: end; padding-top: 8px; }
 .ah-fgrid input, .ah-fgrid select { min-height: 36px; max-width: 120px; }
@@ -2939,7 +2939,7 @@ document.addEventListener("change", e => {
   const t = e.target, act = t.dataset?.act, id = t.dataset?.id;
   if (t.id === "h-from") { hFrom = +t.value; return; }
   if (t.id === "h-to") { hTo = +t.value; return; }
-  if (act === "bres" && id) { myResolves.add(id); setDoc("bets", id, { result: +t.value, resolvedAt: Date.now() }); t.blur(); return; }
+  if (act === "bres" && id) { setDoc("bets", id, { result: +t.value, resolvedAt: Date.now() }); t.blur(); return; }
   if (act === "notifon") {
     notif.on = t.checked; notifSave();
     if (t.checked && "Notification" in window && Notification.permission === "default") Notification.requestPermission().finally(drawAuth); else drawAuth();
@@ -5113,9 +5113,9 @@ function ahItemsRender(d, all, q) {
   for (const r of rows) if (r.c != null) { const b = by[r.c] ||= { n: 0, s: {} }; b.n++; if (r.sc != null) b.s[r.sc] = (b.s[r.sc] || 0) + 1; }
   const catBtn = (v, t, n, cls = "") => `<button type="button" class="ah-cat${cls}" data-act="ahcat" data-v="${esc(v)}" aria-pressed="${ahCat === v}"><span>${esc(t)}</span><small>${fmtN(n)}</small></button>`;
   $("#ah-cats").innerHTML = catBtn("", "All items", rows.length) + Object.entries(by).sort((a, b) => (C[a[0]] || "").localeCompare(C[b[0]] || "")).map(([c, b]) => {
-    const open = ahOpenCats.has(c) || ahCat === c || ahCat.startsWith(c + ".");
+    const open = ahOpenCats.has(c) || ahCat.startsWith(c + "."); // a selected category can still be folded
     return catBtn(c, `${open ? "▾" : "▸"} ${C[c] || "Class " + c}`, b.n) + (open ? Object.entries(b.s).sort((x, y) => (C[c + "." + x[0]] || "").localeCompare(C[c + "." + y[0]] || ""))
-      .map(([s, n]) => catBtn(c + "." + s, C[c + "." + s] || "?", n, " sub")).join("") : "");
+      .map(([s, n]) => catBtn(c + "." + s, C[c + "." + s] || "?", n, " ah-sub")).join("") : "");
   }).join("");
   $("#ah-sorts").innerHTML = AH_SORTS.map(([k, dir, t]) => `<button type="button" class="ah-cat" data-act="ahsortset" data-k="${k}" data-d="${dir}" aria-pressed="${ahSort.k === k && ahSort.dir === dir}"><span>${t}</span></button>`).join("");
   $("#ah-quick").innerHTML = AH_QUICK.map(([id, t]) => `<button type="button" data-act="ahquick" data-v="${id}" aria-pressed="${ahQuick === id}">${t}</button>`).join("");
@@ -5195,9 +5195,8 @@ function ahWatchHtml(d) {
 }
 // Alerts: browser notifications while the site is open (a background tab is enough); in a visible tab a message on the page.
 // Settings live in this browser (localStorage wf-notif), since a notification goes to one device anyway.
-const NOTIF_KINDS = [["price", "Watchlist price limits"], ["duel", "Your turn in Roll to Death"], ["orders", "Craft orders for you, and news on yours"], ["bets", "Your bets settled"]];
+const NOTIF_KINDS = [["price", "Watchlist price limits"], ["orders", "Craft orders for you, and news on yours"]];
 let notif = (() => { try { return JSON.parse(localStorage.getItem("wf-notif")) || {}; } catch { return {}; } })(), nPrev = null;
-const myResolves = new Set(); // bets whose result I set myself in this tab: no alert about my own click
 const notifOn = k => !!notif.on && notif[k] !== false;
 function notifSave() { try { localStorage.setItem("wf-notif", JSON.stringify(notif)); } catch {} }
 function notify(kind, title, body, hash) {
@@ -5213,15 +5212,11 @@ function notifyCheck() { // compares with the last look and reports what changed
   const me = p.id, my = [p.char, ...altsOf(p)].filter(Boolean);
   const can = o => my.some(sl => (grec[sl]?.r?.[o.prof] || []).some(id => String(id) === String(o.rid)));
   const cur = { me,
-    duel: new Map(rolls.filter(g => !g.loser && (g.a === me || g.b === me) && drState(g).turn === me && !(g.a === me && !drState(g).n)).map(g => [g.id + ":" + drState(g).n, g])), // not a duel I just created
-    order: new Map(orders.filter(o => (o.by !== me && o.st === "open" && can(o)) || (o.by === me && o.st !== "open")).map(o => [o.id + ":" + o.st, o])),
-    bet: new Map(bets.filter(b => Number.isInteger(b.picks?.[me]) && b.picks[me] >= 0 && Number.isInteger(b.result) && b.result >= 0).map(b => [b.id + ":" + b.result, b])) };
+    order: new Map(orders.filter(o => (o.by !== me && o.st === "open" && can(o)) || (o.by === me && o.st !== "open")).map(o => [o.id + ":" + o.st, o])) };
   if (nPrev?.me === me) {
-    for (const [k, g] of cur.duel) if (!nPrev.duel.has(k)) notify("duel", "Your turn in Roll to Death", `Against ${nameOf(g.a === me ? g.b : g.a)}: roll 1–${drState(g).max}.`, "#tavern");
     for (const [k, o] of cur.order) if (!nPrev.order.has(k)) notify("orders",
       o.by !== me ? "A craft order you can make" : o.st === "taken" ? "Your craft order was taken" : "Your craft order is done",
       o.by !== me ? `${nameOf(o.by)} wants ${o.n || "an item"}.` : `${o.n || "Your item"}${o.taker ? ", by " + nameOf(o.taker) : ""}.`, "#recipes");
-    for (const [k, b] of cur.bet) if (!nPrev.bet.has(k) && !myResolves.has(b.id)) notify("bets", b.picks[me] === b.result ? "You called it!" : "Your bet lost", `${b.q} Result: ${(b.opts || [])[b.result] ?? "?"}.`, "#bets");
   }
   nPrev = cur;
 }
