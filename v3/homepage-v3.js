@@ -199,7 +199,70 @@
     const row = e.target.closest("tr[data-slug]");
     if (row) openDrawer(row.dataset.slug, row.querySelector("[data-open]"));
   });
-  const openDrawer = () => {}; // Phase 3
+  // ---------- character drawer: a summary, plus a link to the full card on the current site (index.html#char/<slug>) ----------
+  const dlg = $("#v3-drawer");
+  const bimg = u => /^https:\/\/render\.worldofwarcraft\.com\/[\w./-]+$/.test(u || "") ? u : ""; // mirror of index.html: bimg (Blizzard's image server only)
+  const B_HORDE = new Set([2, 5, 6, 8, 96]), B_ALLY = new Set([1, 3, 4, 7, 95]); // mirror of index.html
+  let drSlug = "", drOrigin = "";
+  function renderDrawer() {
+    const slug = drSlug, m = members()[slug], body = $("#v3-dr-body");
+    if (!m) { body.innerHTML = `<h1 id="v3-dr-title" tabindex="-1">Character not found</h1><p class="v3-note">This character is no longer in the guild roster.</p>`; return; }
+    const r = rosterRows().find(x => x.slug === slug), c = r.c, col = CCOL[r.cls] || "var(--v3-line)";
+    const faction = B_HORDE.has(+m.race) ? "Horde" : B_ALLY.has(+m.race) ? "Alliance" : "";
+    const pic = bimg(c?.avatar) || (r.cls ? ICON("classicon_" + r.cls.toLowerCase()) : "");
+    // owner and the owner's other characters (main first), each opens here
+    let own = `<p class="v3-dr__own">Not linked to a player on the site.</p>`;
+    if (r.own) {
+      const p = livePlayers().find(x => x.id === r.own.id), sibs = [p.char, ...altsOf(p)].filter(s => s && s !== slug && members()[s]);
+      own = `<div class="v3-dr__own">${r.own.alt ? `Alt of <b>${esc(r.own.name)}</b>` : `Main character of <b>${esc(r.own.name)}</b>`}${sibs.length
+        ? `<div class="v3-chips" aria-label="${esc(r.own.name)}'s other characters">${sibs.map(s => `<button type="button" class="v3-chip" data-open="${esc(s)}">${esc(charName(s))} · ${+members()[s].level || "?"}${s === p.char ? " · main" : ""}</button>`).join("")}</div>` : ""}</div>`;
+    }
+    const g = levels7d(slug);
+    const fact = (t, v, s = "") => `<div><dt>${t}</dt><dd>${v}${s ? `<small>${s}</small>` : ""}</dd></div>`;
+    const facts = [
+      fact("Level", r.level || unk()),
+      fact("Levels · 7 days", g.covered ? (g.sum ? `+${g.sum}` : "0") : unk("—"), g.covered ? `${dayShort(g.from)}–${dayShort(g.to)}${g.covered < 7 ? `, ${g.covered} of 7 days` : ""}` : "no complete snapshots"),
+      fact("Item level", c?.ilvl ? fmtN(c.ilvl) : unk("Unknown", c ? "" : NO_PROFILE)),
+      fact("Honorable kills", c?.pvp?.hk != null ? fmtN(c.pvp.hk) : unk("Unknown", c ? "" : NO_PROFILE)),
+      fact("Guild rank", m.rank == null ? unk() : +m.rank === 0 ? "Guild Master" : `Rank ${+m.rank}`),
+      fact("Last login", r.login ? esc(ago(r.login)) : unk("Unknown"), r.login ? esc(fmtWhen(r.login)) : c ? "" : "no profile below level 10"),
+    ].join("");
+    const sp1 = c ? specText(c.sp) : "", sp2 = c ? specText(c.sp2) : "";
+    const talents = c ? `<dl class="v3-spec"><dt>Active talents</dt><dd>${sp1 ? esc(sp1) : unk("No talents spent")}</dd>${sp2 ? `<dt>Second set</dt><dd>${esc(sp2)}</dd>` : ""}</dl>` : `<p class="v3-note">${unk("Unknown")}: ${NO_PROFILE}.</p>`;
+    const profs = r.profs == null ? `<p class="v3-note">${unk("Unknown")}: ${NO_PROFILE}.</p>` : r.profs.length
+      ? `<ul class="v3-bars">${r.profs.map(([n, p]) => { const w = Math.min(100, Math.round(+p.s / 300 * 100));
+          return `<li class="v3-bar"><img class="v3-pi" src="${ICON(PROF_ICON[n] || "inv_misc_questionmark")}" alt="" width="22" height="22" loading="lazy"><span>${esc(n)}</span><span>${+p.s} / ${+p.max}</span>
+            <i role="presentation"><b class="${+p.s >= +p.max ? "max" : ""}" style="--w:${w}%"></b></i></li>`; }).join("")}</ul>` : `<p class="v3-note">No professions learned.</p>`;
+    const synced = +c?.at || +S.roster?.at;
+    body.innerHTML = `<div class="v3-dr__head">${pic ? `<img class="v3-av" style="--cc:${col}" src="${esc(pic)}" alt="" width="64" height="64">` : ""}
+        <div><h1 id="v3-dr-title" tabindex="-1">${esc(r.name)}</h1><p><span class="v3-dot" style="--cc:${col}"></span>Level ${r.level || "?"} ${esc(r.race || "")} ${esc(r.cls || "")}${r.spec ? ` · ${esc(r.spec)}` : ""}${faction ? ` · ${faction}` : ""}</p></div></div>
+      ${own}
+      <h2>Summary</h2><dl class="v3-facts">${facts}</dl>
+      <h2>Talents</h2>${talents}
+      <h2>Professions</h2>${profs}
+      ${c ? `<a class="v3-cta" href="./#char/${encodeURIComponent(slug)}">Open full character card</a>` : `<p class="v3-note">No full character card yet: ${NO_PROFILE}.</p>`}
+      <p class="v3-note">${synced ? `Blizzard data synced ${esc(fmtWhen(synced))}. ` : ""}“Last login” is Blizzard's own login time, not the sync time. Levels · 7 days counts completed Paris days only.</p>`;
+  }
+  function openDrawer(slug) {
+    if (!members()[slug]) return;
+    drSlug = slug;
+    renderDrawer();
+    if (!dlg.open) { drOrigin = slug; dlg.showModal(); dlg.scrollTop = 0; }
+    else { dlg.scrollTop = 0; $("#v3-dr-title")?.focus(); } // switched to another of the owner's characters
+  }
+  $("#v3-dr-close").addEventListener("click", () => dlg.close());
+  $("#v3-dr-body").addEventListener("click", e => { const b = e.target.closest("[data-open]"); if (b) openDrawer(b.dataset.open); });
+  dlg.addEventListener("close", () => {
+    drSlug = "";
+    // the browser returns focus to the row that opened the drawer; if a realtime redraw replaced that row, focus its new copy
+    requestAnimationFrame(() => { if (!document.activeElement || document.activeElement === document.body) $(`#v3-roster-body [data-open="${CSS.escape(drOrigin)}"]`)?.focus(); });
+  });
+  if (!("closedBy" in HTMLDialogElement.prototype)) { // click outside to close where closedby="any" isn't supported (Safari); Esc works everywhere
+    const outside = e => { const r = dlg.getBoundingClientRect(); return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom; };
+    let pressedOutside = false;
+    dlg.addEventListener("pointerdown", e => { pressedOutside = outside(e); });
+    dlg.addEventListener("pointerup", e => { if (pressedOutside && outside(e)) dlg.close(); });
+  }
 
   function render() {
     const key = [S.roster?.at, S.glevels.map(d => d.id + ":" + d.at).join(), Object.entries(S.gchars).map(([s, c]) => s + ":" + c.at).join(),
@@ -208,6 +271,11 @@
     if (key === drawnKey) return;
     drawnKey = key;
     for (const f of [renderHero, renderRoster]) { try { f(); } catch (e) { console.error(e); } }
+    if (dlg.open && drSlug) { // live update of the open drawer, keeping focus where it was
+      const f = document.activeElement, sel = f?.dataset?.open ? `[data-open="${CSS.escape(f.dataset.open)}"]` : f?.id === "v3-dr-title" ? "#v3-dr-title" : "";
+      try { renderDrawer(); } catch (e) { console.error(e); }
+      if (sel) $("#v3-dr-body " + sel)?.focus();
+    }
   }
 
   // ---------- mobile Roster / Activity switch (WAI-ARIA tabs; on desktop both panels show) ----------

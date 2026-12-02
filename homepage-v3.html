@@ -83,6 +83,11 @@
   <p>Homepage preview. The current site is unchanged at <a href="./">the usual address</a>. Data: Blizzard API, synced hourly; daily snapshots use Paris time.</p>
 </footer>
 
+<dialog class="v3-drawer" id="v3-drawer" closedby="any" aria-labelledby="v3-dr-title">
+  <div class="v3-dr__bar"><span class="v3-eyebrow">Character</span><button type="button" class="v3-x" id="v3-dr-close" autofocus aria-label="Close character details">✕</button></div>
+  <div class="v3-dr__body" id="v3-dr-body"></div>
+</dialog>
+
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.min.js"></script>
 <script src="config.js"></script>
 <script src="store.js"></script>
