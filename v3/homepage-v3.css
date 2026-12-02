@@ -196,6 +196,58 @@ th.v3-num { text-align: right; }
   .v3-filters .v3-in { width: 100%; }
 }
 
+/* ---------- character drawer: native modal <dialog>, right panel on desktop, full screen on phones ---------- */
+.v3-drawer {
+  position: fixed; inset: 0 0 0 auto; margin: 0;
+  width: min(460px, 100vw); height: 100dvh; max-width: 100vw; max-height: none;
+  padding: 0; border: 0; border-left: 1px solid var(--v3-line);
+  background: var(--v3-surface); color: var(--v3-text);
+  box-shadow: -24px 0 60px rgba(0, 0, 0, .45);
+  overflow-y: auto;
+}
+.v3-drawer:modal { overscroll-behavior: contain; }
+.v3-drawer::backdrop { background: rgba(8, 11, 13, .62); overflow: hidden; overscroll-behavior: contain; }
+.v3-dr__bar {
+  position: sticky; top: 0; z-index: 1;
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 10px 12px 10px 20px; background: rgba(32, 42, 48, .96); border-bottom: 1px solid var(--v3-line);
+}
+.v3-dr__bar .v3-eyebrow { margin: 0; }
+.v3-x { width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--v3-line); background: var(--v3-bg); cursor: pointer; font-size: 16px; }
+.v3-x:hover { border-color: var(--v3-gold); }
+.v3-dr__body { padding: 18px 20px 28px; }
+.v3-dr__head { display: flex; gap: 14px; align-items: center; }
+.v3-av { width: 64px; height: 64px; flex: none; border-radius: 14px; border: 2px solid var(--cc, var(--v3-line)); background: var(--v3-surface-2); object-fit: cover; font-size: 0; color: transparent; }
+.v3-dr__head h1 { margin: 0; font: 600 24px/1.15 var(--v3-font-display); }
+.v3-dr__head h1:focus { outline: none; }
+.v3-dr__head p { margin: 2px 0 0; color: var(--v3-muted); font-size: 14px; }
+.v3-dr__own { margin: 16px 0 0; padding: 10px 12px; border-radius: var(--v3-radius-sm); background: var(--v3-bg); font-size: 14px; }
+.v3-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.v3-chip { min-height: 32px; padding: 0 10px; border-radius: 99px; border: 1px solid var(--v3-line); background: var(--v3-surface); cursor: pointer; font-size: 13px; }
+.v3-chip:hover { border-color: var(--v3-gold); }
+.v3-dr h2, .v3-dr__body h2 { margin: 22px 0 8px; font: 600 12px/1.2 var(--v3-font); letter-spacing: .08em; text-transform: uppercase; color: var(--v3-gold); }
+.v3-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 0; }
+.v3-facts div { padding: 10px 12px; border-radius: var(--v3-radius-sm); background: var(--v3-bg); }
+.v3-facts dt { font-size: 12px; color: var(--v3-muted); }
+.v3-facts dd { margin: 0; font-weight: 600; }
+.v3-facts dd small { display: block; font-weight: 400; font-size: 12px; color: var(--v3-muted); }
+.v3-spec { margin: 0; font-size: 14px; }
+.v3-spec dt { color: var(--v3-muted); font-size: 12px; }
+.v3-spec dd { margin: 0 0 6px; }
+.v3-bars { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.v3-bar { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; gap: 4px 10px; align-items: center; font-size: 14px; }
+.v3-bar i { grid-column: 2 / 4; height: 5px; border-radius: 3px; background: var(--v3-line); overflow: hidden; }
+.v3-bar i b { display: block; height: 100%; width: var(--w); background: var(--v3-teal); }
+.v3-bar i b.max { background: var(--v3-gold); }
+.v3-bar span:last-of-type { color: var(--v3-muted); font-variant-numeric: tabular-nums; }
+.v3-cta { display: flex; align-items: center; justify-content: center; min-height: 44px; margin-top: 24px; border-radius: var(--v3-radius-sm); background: var(--v3-gold); color: #1a1203 !important; font-weight: 700; text-decoration: none; }
+.v3-cta:hover { background: var(--v3-focus); }
+.v3-note { margin: 14px 0 0; font-size: 12px; color: var(--v3-muted); }
+@media (max-width: 640px) {
+  .v3-drawer { width: 100vw; border-left: 0; box-shadow: none; }
+  .v3-dr__body { padding: 16px 16px 28px; }
+}
+
 /* ---------- activity feed: empty state ---------- */
 .v3-feed-empty { text-align: center; padding: 18px 8px 8px; color: var(--v3-muted); }
 .v3-feed-empty svg { width: 48px; height: 48px; color: var(--v3-gold); opacity: .7; }
