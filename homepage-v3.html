@@ -44,6 +44,24 @@
 <main id="v3-main" class="v3-cols" tabindex="-1">
   <section class="v3-panel v3-roster" id="v3-roster" role="tabpanel" aria-labelledby="v3-h-roster">
     <div class="v3-panel__head"><h2 id="v3-h-roster">Guild roster</h2><span class="v3-cap" id="v3-roster-cap"></span></div>
+    <div class="v3-tools" role="search" aria-label="Filter the roster">
+      <input id="v3-q" class="v3-in v3-q" type="search" maxlength="40" placeholder="Search character or owner" aria-label="Search by character or owner name" autocomplete="off">
+      <select id="v3-cls" class="v3-in" aria-label="Class"><option value="">All classes</option></select>
+      <select id="v3-sort" class="v3-in" aria-label="Sort by">
+        <option value="level">Sort: level</option>
+        <option value="name">Sort: name</option>
+        <option value="seen">Sort: last login</option>
+        <option value="owner">Sort: owner</option>
+      </select>
+      <button type="button" id="v3-more" class="v3-in v3-btn" aria-expanded="false" aria-controls="v3-filters">Filters<span id="v3-fn"></span></button>
+    </div>
+    <div class="v3-filters" id="v3-filters" hidden>
+      <label><span>Owner</span><select id="v3-f-own" class="v3-in"><option value="">Anyone</option><option value="linked">Linked to a player</option><option value="main">Mains only</option><option value="alt">Alts only</option><option value="none">Not linked</option></select></label>
+      <label><span>Level</span><select id="v3-f-lvl" class="v3-in"><option value="">Any level</option><option value="10">10 and up</option><option value="60">60 only</option><option value="low">Below 10</option></select></label>
+      <label><span>Last login</span><select id="v3-f-seen" class="v3-in"><option value="">Any time</option><option value="1">Last 24 hours</option><option value="7">Last 7 days</option><option value="idle">14+ days ago</option></select></label>
+      <button type="button" class="v3-link v3-clear" id="v3-clear">Clear filters</button>
+    </div>
+    <p class="v3-count" id="v3-count" role="status" aria-live="polite"></p>
     <div id="v3-roster-body"><p class="v3-empty">Loading the roster…</p></div>
   </section>
 

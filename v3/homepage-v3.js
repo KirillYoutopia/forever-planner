@@ -81,11 +81,125 @@
     el.textContent = `Blizzard data synced ${fmtWhen(at)} (${ago(at)})${stale ? ": older than usual, the hourly sync may be late" : ""}.`;
   }
 
-  // ---------- roster (Phase 2) ----------
-  function renderRoster() {
-    const n = Object.keys(members()).length;
-    $("#v3-roster-body").innerHTML = n ? `<p class="v3-empty">${n} characters loaded.</p>` : `<p class="v3-empty">${S.got.has("guild") ? "No characters in the roster yet." : "Loading the roster…"}</p>`;
+  // ---------- roster: one row per character, alts included ----------
+  // mirror of index.html: BCLS / BRACE (Blizzard ids), CLASSES colours, ICON, PROFS order, IDLE_DAYS
+  const BCLS = { 1: "Warrior", 2: "Paladin", 3: "Hunter", 4: "Rogue", 5: "Priest", 7: "Shaman", 8: "Mage", 9: "Warlock", 11: "Druid" };
+  const BRACE = { 1: "Human", 2: "Orc", 3: "Dwarf", 4: "Night Elf", 5: "Undead", 6: "Tauren", 7: "Gnome", 8: "Troll", 95: "High Order Skyborne", 96: "Windshaper Skyborne" };
+  const CCOL = { Druid: "#ff7d0a", Hunter: "#abd473", Mage: "#69ccf0", Paladin: "#f58cba", Priest: "#ffffff", Rogue: "#fff569", Shaman: "#0070de", Warlock: "#9482c9", Warrior: "#c79c6e" };
+  const ICON = n => `https://render.worldofwarcraft.com/eu/icons/56/${encodeURIComponent(n)}.jpg`;
+  const PROF_ICON = { Alchemy: "trade_alchemy", Blacksmithing: "trade_blacksmithing", Enchanting: "trade_engraving", Engineering: "trade_engineering",
+    Leatherworking: "inv_misc_armorkit_17", Tailoring: "trade_tailoring", Herbalism: "trade_herbalism", Mining: "trade_mining", Skinning: "inv_misc_pelt_wolf_01",
+    "First Aid": "spell_holy_sealofsacrifice", Fishing: "trade_fishing", Cooking: "inv_misc_food_15" };
+  const PROF_ORDER = Object.keys(PROF_ICON); // primary professions first, then secondary
+  const IDLE_DAYS = 14;
+  // Talent trees with points, most points first ("Feral Combat 33 / Balance 9"); "" when the sheet has none
+  const specList = sp => (Array.isArray(sp) ? sp : []).filter(t => Array.isArray(t) && +t[1] > 0).sort((a, b) => b[1] - a[1]);
+  const specText = sp => specList(sp).map(t => `${t[0]} ${+t[1]}`).join(" / ");
+
+  function rosterRows() {
+    return Object.entries(members()).map(([slug, m]) => {
+      const c = S.gchars[slug] || null, cls = BCLS[m.cls] || "", own = ownerOf(slug);
+      const profs = c?.profs && typeof c.profs === "object"
+        ? Object.entries(c.profs).filter(([n, p]) => p && +p.s > 0).sort((a, b) => PROF_ORDER.indexOf(a[0]) - PROF_ORDER.indexOf(b[0])) : null;
+      return { slug, m, c, cls, name: charName(slug, m), level: +m.level || 0, race: BRACE[m.race] || "", own,
+        spec: c ? specList(c.sp)[0]?.[0] || "" : null, profs, login: +c?.login || null };
+    });
   }
+  const F = { q: "", cls: "", sort: "level", own: "", lvl: "", seen: "" };
+  const extraOn = () => ["own", "lvl", "seen"].filter(k => F[k]).length;
+  function match(r) {
+    if (F.q) { const q = F.q.toLowerCase(); if (!r.name.toLowerCase().includes(q) && !(r.own?.name || "").toLowerCase().includes(q)) return false; }
+    if (F.cls && r.cls !== F.cls) return false;
+    if (F.own === "linked" && !r.own) return false;
+    if (F.own === "main" && !(r.own && !r.own.alt)) return false;
+    if (F.own === "alt" && !r.own?.alt) return false;
+    if (F.own === "none" && r.own) return false;
+    if (F.lvl === "10" && r.level < G_MIN) return false;
+    if (F.lvl === "60" && r.level < 60) return false;
+    if (F.lvl === "low" && r.level >= G_MIN) return false;
+    if (F.seen) {
+      if (!r.login) return false;
+      const d = (Date.now() - r.login) / 864e5;
+      if (F.seen === "idle" ? d < IDLE_DAYS : d >= +F.seen) return false;
+    }
+    return true;
+  }
+  const byName = (a, b) => a.name.localeCompare(b.name);
+  const SORTS = {
+    level: (a, b) => b.level - a.level || byName(a, b),
+    name: byName,
+    seen: (a, b) => (b.login || 0) - (a.login || 0) || b.level - a.level || byName(a, b), // unknown last
+    owner: (a, b) => (!a.own - !b.own) || (a.own && b.own ? a.own.name.localeCompare(b.own.name) || (a.own.alt - b.own.alt) : 0) || b.level - a.level || byName(a, b),
+  };
+  const unk = (t = "Unknown", why = "") => `<span class="v3-unk"${why ? ` title="${esc(why)}"` : ""}>${t}</span>`;
+  const NO_PROFILE = "Blizzard gives a character profile from level 10";
+
+  function renderRoster() {
+    const all = rosterRows(), body = $("#v3-roster-body");
+    // class filter options: only classes present, with counts (rebuilt only when they change, keeps the selection)
+    const counts = {};
+    for (const r of all) if (r.cls) counts[r.cls] = (counts[r.cls] || 0) + 1;
+    const opts = `<option value="">All classes</option>` + Object.keys(counts).sort().map(c => `<option value="${esc(c)}">${esc(c)} (${counts[c]})</option>`).join("");
+    const sel = $("#v3-cls");
+    if (sel.dataset.k !== opts) { sel.innerHTML = opts; sel.dataset.k = opts; if (F.cls && !counts[F.cls]) F.cls = ""; sel.value = F.cls; }
+    $("#v3-fn").textContent = extraOn() || "";
+    if (!all.length) {
+      $("#v3-count").textContent = "";
+      body.innerHTML = `<p class="v3-empty">${S.got.has("guild") ? "No characters in the roster yet." : "Loading the roster…"}</p>`;
+      return;
+    }
+    const rows = all.filter(match).sort(SORTS[F.sort] || SORTS.level);
+    const filtered = F.q || F.cls || extraOn();
+    $("#v3-roster-cap").textContent = `${all.length} characters`;
+    $("#v3-count").innerHTML = filtered ? `Showing ${rows.length} of ${all.length} characters.` : `Select a character for details.`;
+    if (!rows.length) { body.innerHTML = `<p class="v3-empty">No character matches. <button type="button" class="v3-link v3-clear" data-clear>Clear search and filters</button></p>`; return; }
+    const tr = r => {
+      const col = CCOL[r.cls] || "var(--v3-line)";
+      const sub = [r.cls ? `<span class="v3-dot" style="--cc:${col}"></span>${esc(r.cls)}` : "Class unknown", r.spec ? esc(r.spec) : ""].filter(Boolean).join(" · ");
+      const own = r.own ? `${esc(r.own.name)}${r.own.alt ? ` <small>· alt</small>` : ""}` : unk("—", "Not linked to a player on the site");
+      const profs = r.profs == null ? unk("Unknown", NO_PROFILE) : r.profs.length
+        ? `<span class="v3-profs">${r.profs.map(([n, p]) => { const t = `${n} ${+p.s}/${+p.max}`;
+          return `<img class="v3-pi${+p.s >= +p.max ? " max" : ""}" src="${ICON(PROF_ICON[n] || "inv_misc_questionmark")}" alt="${esc(t)}" title="${esc(t)}" width="22" height="22" loading="lazy">`; }).join("")}</span>`
+        : unk("None");
+      const seenD = r.login ? (Date.now() - r.login) / 864e5 : null;
+      const seen = r.login ? `<span class="v3-seen${seenD >= IDLE_DAYS ? " idle" : ""}" title="Last login ${esc(fmtWhen(r.login))}">${esc(ago(r.login))}</span>` : unk("Unknown", NO_PROFILE);
+      return `<tr role="row" data-slug="${esc(r.slug)}">
+        <td role="cell" class="c-ch"><div class="v3-ch">${r.cls ? `<img class="v3-ci" style="--cc:${col}" src="${ICON("classicon_" + r.cls.toLowerCase())}" alt="" width="28" height="28" loading="lazy">` : `<span class="v3-ci"></span>`}
+          <span class="v3-chn"><button type="button" class="v3-name" data-open="${esc(r.slug)}" aria-haspopup="dialog">${esc(r.name)}</button><span class="v3-sub">${sub}</span></span></div></td>
+        <td role="cell" class="c-lvl v3-num"><span class="v3-sr">Level </span><span class="v3-lvl">${r.level || "?"}</span></td>
+        <td role="cell" class="c-race">${r.race ? esc(r.race) : unk()}</td>
+        <td role="cell" class="c-own v3-own">${own}</td>
+        <td role="cell" class="c-pr">${profs}</td>
+        <td role="cell" class="c-seen">${seen}</td></tr>`;
+    };
+    const keep = document.activeElement?.dataset?.open; // a redraw (realtime update) keeps focus on the same character
+    body.innerHTML = `<table class="v3-table" role="table" aria-labelledby="v3-h-roster"><thead role="rowgroup"><tr role="row">
+        <th role="columnheader" scope="col">Character</th><th role="columnheader" scope="col" class="v3-num">Level</th><th role="columnheader" scope="col">Race</th>
+        <th role="columnheader" scope="col">Owner</th><th role="columnheader" scope="col">Professions</th><th role="columnheader" scope="col" title="Blizzard's last login time, not the sync time">Last login</th></tr></thead>
+      <tbody role="rowgroup">${rows.map(tr).join("")}</tbody></table>`;
+    if (keep) body.querySelector(`[data-open="${CSS.escape(keep)}"]`)?.focus();
+  }
+  // toolbar: static markup, so typing is never interrupted by a redraw
+  const redraw = () => { try { renderRoster(); } catch (e) { console.error(e); } };
+  $("#v3-q").addEventListener("input", e => { F.q = e.target.value.trim(); redraw(); });
+  for (const [id, k] of [["#v3-cls", "cls"], ["#v3-sort", "sort"], ["#v3-f-own", "own"], ["#v3-f-lvl", "lvl"], ["#v3-f-seen", "seen"]])
+    $(id).addEventListener("change", e => { F[k] = e.target.value; redraw(); });
+  $("#v3-more").addEventListener("click", e => {
+    const open = e.currentTarget.getAttribute("aria-expanded") !== "true";
+    e.currentTarget.setAttribute("aria-expanded", open); $("#v3-filters").hidden = !open;
+  });
+  const clearAll = () => {
+    Object.assign(F, { q: "", cls: "", own: "", lvl: "", seen: "" });
+    for (const id of ["#v3-q", "#v3-cls", "#v3-f-own", "#v3-f-lvl", "#v3-f-seen"]) $(id).value = "";
+    redraw(); $("#v3-q").focus();
+  };
+  $("#v3-clear").addEventListener("click", clearAll);
+  $("#v3-roster-body").addEventListener("click", e => {
+    if (e.target.closest("[data-clear]")) return clearAll();
+    const row = e.target.closest("tr[data-slug]");
+    if (row) openDrawer(row.dataset.slug, row.querySelector("[data-open]"));
+  });
+  const openDrawer = () => {}; // Phase 3
 
   function render() {
     const key = [S.roster?.at, S.glevels.map(d => d.id + ":" + d.at).join(), Object.entries(S.gchars).map(([s, c]) => s + ":" + c.at).join(),
@@ -114,6 +228,8 @@
       if (j >= 0) { e.preventDefault(); pick(tabs[j], true); }
     });
   }
+
+  document.addEventListener("error", e => { if (e.target instanceof HTMLImageElement) e.target.classList.add("v3-broken"); }, true);
 
   // ---------- boot ----------
   setInterval(renderSync, 60e3);
