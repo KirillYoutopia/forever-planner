@@ -148,6 +148,7 @@ begin
   select * into s from auth_session(p_token);
   if s.pid is null then raise exception 'login required'; end if;
   if s.must_change then raise exception 'change password first'; end if;
+  perform set_config('wf.by', s.pid, true);  -- docs_history.by_player
   if p_coll not in ('players', 'votes', 'meta', 'tasks', 'goals', 'wants', 'deaths', 'bets', 'fame', 'rolls', 'pays', 'orders') then
     raise exception 'unknown collection %', p_coll;
   end if;
@@ -318,10 +319,12 @@ create table if not exists public.docs_history (
 );
 alter table public.docs_history enable row level security;
 revoke all on public.docs_history from anon, authenticated;
+-- 2026-12-14: who made the change (patch_doc sets wf.by for its transaction; empty for server jobs and older rows).
+alter table public.docs_history add column if not exists by_player text;
 create or replace function public.docs_keep_history()
 returns trigger language plpgsql security definer set search_path = public as $$
 begin
-  insert into docs_history (coll, id, data) values (old.coll, old.id, old.data);
+  insert into docs_history (coll, id, data, by_player) values (old.coll, old.id, old.data, nullif(current_setting('wf.by', true), ''));
   return coalesce(new, old);
 end $$;
 drop trigger if exists docs_history on public.docs;
@@ -1976,16 +1979,36 @@ grant execute on function public.dim_item_ids(), public.dim_item_get(int) to ano
 -- Needs a fine-grained GitHub token (this repository only, Actions: read and write), stored by hand, never committed:
 --   insert into public.bnet_config (k, v) values ('gh_token', '...') on conflict (k) do update set v = excluded.v;
 -- Optional 'gh_repo' (default KirillYoutopia/forever-planner). Last starts are kept in bnet_config 'gh_started:<workflow>'.
+-- Starts a GitHub workflow of this repo (ah.yml, dims.yml) and notes when, for the cooldowns. Used by ah_poll() and admin_run().
+create or replace function public.gh_dispatch(p_wf text)
+returns int language plpgsql security definer set search_path = public, extensions as $$
+declare tok text; repo text; st int;
+begin
+  if p_wf not in ('ah.yml', 'dims.yml') then raise exception 'unknown workflow'; end if;
+  select v into tok from bnet_config where k = 'gh_token';
+  if coalesce(tok, '') = '' then raise exception 'no gh_token'; end if;
+  repo := coalesce((select v from bnet_config where k = 'gh_repo'), 'KirillYoutopia/forever-planner');
+  if repo !~ '^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$' then raise exception 'bad gh_repo'; end if;
+  perform http_set_curlopt('CURLOPT_TIMEOUT', '20');
+  select h.status into st from http(('POST', format('https://api.github.com/repos/%s/actions/workflows/%s/dispatches', repo, p_wf),
+    array[http_header('Authorization', 'Bearer ' || tok), http_header('Accept', 'application/vnd.github+json'),
+          http_header('User-Agent', 'forever-planner-poll')],
+    'application/json', '{"ref":"main"}')::http_request) h;
+  if st = 204 then
+    insert into bnet_config (k, v) values ('gh_started:' || p_wf, now()::text) on conflict (k) do update set v = excluded.v;
+  end if;
+  return st;
+end $$;
+revoke execute on function public.gh_dispatch(text) from public, anon, authenticated;
+
 create or replace function public.ah_poll()
 returns jsonb language plpgsql security definer set search_path = public, extensions as $$
-declare tok text; repo text; cid text; sec text; btok text; st int; hs int; since timestamptz; out jsonb := '{}'::jsonb;
+declare tok text; cid text; sec text; btok text; st int; hs int; since timestamptz; out jsonb := '{}'::jsonb;
         wf text; want text[] := '{}';
 begin
   if not pg_try_advisory_xact_lock(4273013) then return jsonb_build_object('busy', true); end if;
   select v into tok from bnet_config where k = 'gh_token';
   if coalesce(tok, '') = '' then return jsonb_build_object('skipped', 'no gh_token'); end if;
-  repo := coalesce((select v from bnet_config where k = 'gh_repo'), 'KirillYoutopia/forever-planner');
-  if repo !~ '^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$' then raise exception 'bad gh_repo'; end if;
   perform http_set_curlopt('CURLOPT_TIMEOUT', '20');
   -- auction snapshot: only when the last start is over 8 minutes ago
   if coalesce((select v::timestamptz from bnet_config where k = 'gh_started:ah.yml'), '-infinity') < now() - interval '8 minutes' then
@@ -2011,14 +2034,7 @@ begin
     want := want || 'dims.yml';
   end if;
   foreach wf in array want loop
-    select h.status into st from http(('POST', format('https://api.github.com/repos/%s/actions/workflows/%s/dispatches', repo, wf),
-      array[http_header('Authorization', 'Bearer ' || tok), http_header('Accept', 'application/vnd.github+json'),
-            http_header('User-Agent', 'forever-planner-poll')],
-      'application/json', '{"ref":"main"}')::http_request) h;
-    out := out || jsonb_build_object(wf, st);  -- 204 = started
-    if st = 204 then
-      insert into bnet_config (k, v) values ('gh_started:' || wf, now()::text) on conflict (k) do update set v = excluded.v;
-    end if;
+    out := out || jsonb_build_object(wf, gh_dispatch(wf));  -- 204 = started
   end loop;
   return out;
 end $$;
@@ -2027,3 +2043,158 @@ select cron.schedule('ah-poll', '*/5 * * * *', 'select public.ah_poll()');
 -- Its predecessor (2026-11-22 to 2026-12-14): ah_watchdog() at :50, started ah.yml when the newest snapshot was 75 minutes old.
 select cron.unschedule('ah-watchdog') where exists (select 1 from cron.job where jobname = 'ah-watchdog');
 drop function if exists public.ah_watchdog();
+
+-- ============================================================================================================
+-- Admin page (#admin), 2026-12-14. Admin-only reads and actions; every function checks the session token.
+-- Nothing secret leaves the database: of bnet_config only the gh_started:* / admin_run:* timestamps are returned.
+-- ============================================================================================================
+create or replace function public.admin_status(p_token text)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare s record;
+begin
+  select * into s from auth_session(p_token);
+  if not coalesce(s.admin, false) then raise exception 'admin only'; end if;
+  return jsonb_build_object(
+    'now', (extract(epoch from now()) * 1000)::bigint,
+    -- when each source was last refreshed (ms); docs rows carry `at` in ms
+    'fresh', (select jsonb_object_agg(k, (extract(epoch from ts) * 1000)::bigint) from (
+        select 'roster' k, (select to_timestamp((data->>'at')::bigint / 1000.0) from docs
+                            where coll = 'guild' and id = 'roster' and data->>'at' ~ '^[0-9]+$') ts
+        union all
+        select c.k, (select to_timestamp(max((data->>'at')::bigint) / 1000.0) from docs where coll = c.coll and data->>'at' ~ '^[0-9]+$')
+        from (values ('chars', 'gchars'), ('recipes', 'grecipes'), ('zones', 'gzones'), ('watch', 'wchars'),
+                     ('talents', 'gtalents'), ('news', 'news'), ('levels', 'glevels')) c(k, coll)
+        union all select 'ah113', (select max(at) from ah_hour where house = 113)
+        union all select 'ah116', (select max(at) from ah_hour where house = 116)
+        union all select 'ahday', (select max(at) from ah_day)
+        union all select 'hist', (select max(last) from ah_hist_c)
+        union all select 'dims', (select max(at) from dim_item)) f where ts is not null),
+    'jobs', (select coalesce(jsonb_agg(jsonb_build_object('name', j.jobname, 'schedule', j.schedule, 'active', j.active,
+        'last_at', (extract(epoch from l.start_time) * 1000)::bigint, 'last_status', l.status,
+        'last_s', round(extract(epoch from l.end_time - l.start_time)::numeric, 1), 'last_msg', left(l.return_message, 300),
+        'fails24', (select count(*) from cron.job_run_details f where f.jobid = j.jobid and f.status = 'failed'
+                    and f.start_time > now() - interval '24 hours')) order by j.jobname), '[]'::jsonb)
+      from cron.job j left join lateral (select * from cron.job_run_details r where r.jobid = j.jobid order by r.runid desc limit 1) l on true),
+    -- the latest runs, plus failures of the last 7 days: [runid, job, start ms, seconds, status, message]
+    'runs', (select coalesce(jsonb_agg(jsonb_build_array(r.runid, coalesce(j.jobname, '#' || r.jobid), (extract(epoch from r.start_time) * 1000)::bigint,
+        round(extract(epoch from r.end_time - r.start_time)::numeric, 1), r.status, left(r.return_message, 300)) order by r.runid desc), '[]'::jsonb)
+      from (select * from (select * from cron.job_run_details order by runid desc limit 50) a
+            union
+            select * from (select * from cron.job_run_details where status = 'failed' and start_time > now() - interval '7 days'
+                           order by runid desc limit 50) b) r
+      left join cron.job j using (jobid)),
+    'gh', (select coalesce(jsonb_object_agg(k, (extract(epoch from v::timestamptz) * 1000)::bigint), '{}'::jsonb) from bnet_config
+           where k like 'gh_started:%' or k like 'admin_run:%'),
+    -- player edits: [hid, coll, id, by, at ms, a label from the previous version]
+    'edits', (select coalesce(jsonb_agg(jsonb_build_array(h.hid, h.coll, h.id, h.by_player, (extract(epoch from h.changed_at) * 1000)::bigint,
+        left(coalesce(h.data->>'name', h.data->>'title', h.data->>'q', h.data->>'text', h.data->>'item', ''), 80)) order by h.hid desc), '[]'::jsonb)
+      from (select * from docs_history order by hid desc limit 40) h));
+end $$;
+
+-- The latest runs of the two GitHub workflows: [workflow, created ms, status, conclusion, event, seconds, url]. [] when GitHub fails.
+create or replace function public.admin_gh_runs(p_token text)
+returns jsonb language plpgsql security definer set search_path = public, extensions as $$
+declare s record; tok text; repo text; wf text; st int; body jsonb; out jsonb := '[]'::jsonb;
+begin
+  select * into s from auth_session(p_token);
+  if not coalesce(s.admin, false) then raise exception 'admin only'; end if;
+  select v into tok from bnet_config where k = 'gh_token';
+  if coalesce(tok, '') = '' then return out; end if;
+  repo := coalesce((select v from bnet_config where k = 'gh_repo'), 'KirillYoutopia/forever-planner');
+  if repo !~ '^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$' then return out; end if;
+  perform http_set_curlopt('CURLOPT_TIMEOUT', '10');
+  foreach wf in array array['ah.yml', 'dims.yml'] loop
+    begin
+      select h.status, h.content::jsonb into st, body from http(('GET',
+        format('https://api.github.com/repos/%s/actions/workflows/%s/runs?per_page=8', repo, wf),
+        array[http_header('Authorization', 'Bearer ' || tok), http_header('Accept', 'application/vnd.github+json'),
+              http_header('User-Agent', 'forever-planner-admin')], null, null)::http_request) h;
+      if st = 200 then
+        out := out || coalesce((select jsonb_agg(jsonb_build_array(wf,
+            (extract(epoch from (r->>'created_at')::timestamptz) * 1000)::bigint, r->>'status', r->>'conclusion', r->>'event',
+            round(extract(epoch from (r->>'updated_at')::timestamptz - coalesce(r->>'run_started_at', r->>'created_at')::timestamptz))::int,
+            r->>'html_url')) from jsonb_array_elements(body->'workflow_runs') r), '[]'::jsonb);
+      end if;
+    exception when others then raise warning 'admin_gh_runs %: %', wf, sqlerrm;
+    end;
+  end loop;
+  return out;
+end $$;
+
+-- The one-shot job behind "Run now: guild" (guild_sync takes 70-115 s, longer than a page request may run).
+-- It removes itself first, so a failing sync never repeats.
+create or replace function public.admin_guild_job()
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  perform cron.unschedule('admin-run-guild');
+  begin
+    perform guild_sync();
+  exception when query_canceled or others then raise warning 'admin guild run: %', sqlerrm;
+  end;
+end $$;
+revoke execute on function public.admin_guild_job() from public, anon, authenticated;
+
+create or replace function public.admin_run(p_token text, p_what text)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare s record; st int; cool interval;
+begin
+  select * into s from auth_session(p_token);
+  if not coalesce(s.admin, false) then raise exception 'admin only'; end if;
+  if p_what = 'guild' then
+    if exists (select 1 from cron.job where jobname = 'admin-run-guild') then raise exception 'already queued'; end if;
+    if coalesce((select v::timestamptz from bnet_config where k = 'admin_run:guild'), '-infinity') > now() - interval '10 minutes' then
+      raise exception 'cooldown';
+    end if;
+    perform cron.schedule('admin-run-guild', '* * * * *', 'select public.admin_guild_job()');
+    insert into bnet_config (k, v) values ('admin_run:guild', now()::text) on conflict (k) do update set v = excluded.v;
+    return jsonb_build_object('queued', true);
+  elsif p_what in ('ah', 'dims') then
+    cool := case p_what when 'ah' then interval '8 minutes' else interval '1 hour' end;  -- not inline: IF would stop at CASE's THEN
+    if coalesce((select v::timestamptz from bnet_config where k = 'gh_started:' || p_what || '.yml'), '-infinity') > now() - cool then
+      raise exception 'cooldown';
+    end if;
+    st := gh_dispatch(p_what || '.yml');
+    if st <> 204 then raise exception 'GitHub answered HTTP %', st; end if;
+    return jsonb_build_object('started', true);
+  end if;
+  raise exception 'unknown action';
+end $$;
+
+create or replace function public.admin_job(p_token text, p_job text, p_active boolean)
+returns void language plpgsql security definer set search_path = public as $$
+declare s record; jid bigint;
+begin
+  select * into s from auth_session(p_token);
+  if not coalesce(s.admin, false) then raise exception 'admin only'; end if;
+  if p_job not in ('guild-sync', 'guild-recipes', 'guild-zones', 'guild-ach', 'news-sync', 'ah-hist', 'ah-poll', 'cron-clean') then
+    raise exception 'unknown job';
+  end if;
+  select jobid into jid from cron.job where jobname = p_job;
+  if jid is null then raise exception 'unknown job'; end if;
+  perform cron.alter_job(job_id := jid, active := p_active);
+end $$;
+
+-- Puts back the version a docs_history row kept (player data only); the undo itself is kept in the history too.
+create or replace function public.admin_undo(p_token text, p_hid bigint)
+returns void language plpgsql security definer set search_path = public as $$
+declare s record; h record;
+begin
+  select * into s from auth_session(p_token);
+  if not coalesce(s.admin, false) then raise exception 'admin only'; end if;
+  select * into h from docs_history where hid = p_hid;
+  if not found then raise exception 'unknown edit'; end if;
+  if h.coll not in ('players', 'votes', 'meta', 'tasks', 'goals', 'wants', 'deaths', 'bets', 'fame', 'rolls', 'pays', 'orders')
+     or h.data is null then
+    raise exception 'cannot undo this';
+  end if;
+  perform set_config('wf.by', s.pid, true);
+  insert into docs (coll, id, data) values (h.coll, h.id, h.data) on conflict (coll, id) do update set data = excluded.data;
+end $$;
+
+revoke execute on function public.admin_status(text), public.admin_gh_runs(text), public.admin_run(text, text),
+  public.admin_job(text, text, boolean), public.admin_undo(text, bigint) from public;
+grant execute on function public.admin_status(text), public.admin_gh_runs(text), public.admin_run(text, text),
+  public.admin_job(text, text, boolean), public.admin_undo(text, bigint) to anon, authenticated;
+
+-- Keep pg_cron's run log to 14 days (it grew to 27,700 rows in a month; admin_status reads it).
+select cron.schedule('cron-clean', '17 3 * * *', $$delete from cron.job_run_details where end_time < now() - interval '14 days'$$);
