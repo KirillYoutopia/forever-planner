@@ -9,6 +9,7 @@ You're working on the guild site of a small WoW Forever group (Kute Expats, EU, 
 - `store.js`: Supabase adapter. It copies the old claude.ai storage interface, so the page code stays the same:
   - `db.collection(name).onSnapshot(cb)` gets `{ docs: [{ id, data() }] }`. `.add(data)` and `.doc(id)` are also available.
   - `db.doc("coll/id")` has `.update(patch)` (deep merge), `.set(data)`, `.delete()` and `.onSnapshot(cb)`.
+  - Listeners are called only for the collection that changed (all of them after a full load); the page's data callbacks use `renderLater()`, so a burst of changes costs one `render()`.
   - Updates are applied locally first, then confirmed by Supabase realtime. The data is fully reloaded when the tab becomes visible again after a minute or more, and on a realtime re-subscribe (not on the first one right after the initial load).
   - Big collections (`LAZY`: `gcat`, `gtalents`, `wchars`) are not in the initial load; `db.want(coll)` fetches one and keeps it live. `wantLazy()` asks for them when a view that uses them opens; a new user of these collections must be covered there.
 - `config.js`: Supabase URL and anon key.
@@ -79,7 +80,7 @@ You're working on the guild site of a small WoW Forever group (Kute Expats, EU, 
 - Our houses: 113 = PvP Horde, 116 = PvP Blackwater. WoW Forever has no realms: Blizzard lists every house of the region under any `ruleset/{n}/auctions/` path and doesn't say which ruleset is which; 113 was confirmed by an in-game price check.
 - `scripts/ah.py --publish` (hourly) reads `auctions/{id}` (non-stackables, `buyout`) and `/commodities` (stackables, `unit_price`), and sends per item `[min, market (avg of the cheapest 10% of units), qty, lots, flip units?, flip cost?]` (copper) to `ah_publish` → hidden `ah_hour` (7 days, plus `t` snapshot totals and `g` per-item flow `[units now, new, gone]`) and `ah_day` (30 days). It also stores the price ladder of stackables (`ah_meta` 'ladder:<house>') and skips a snapshot it already published.
 - "Gone" / "sold" numbers are estimates (previous units + new − now: sold, cancelled or expired) and must be labelled as such.
-- Sparklines (`ah_spark`) read the hidden cache `ah_spark_c` (one row per house and item), filled by `ah_spark_refresh()` (pg_cron `ah-spark`, every 5 minutes), never `ah_hour` directly.
+- Sparklines (`ah_spark`) and an item's history (`ah_item`) read the hidden cache `ah_hist_c` (one row per house and item: `[[ms, whole value]]`, 7 days), filled by `ah_hist_refresh()` (pg_cron `ah-hist`, every 5 minutes), never `ah_hour` directly.
 - Page reads: `ah_latest`, `ah_before`, `ah_item`, `ah_names`, `ah_totals`, `ah_ladder`, `ah_flow24`, `ah_spark`, `ah_prev_g`, `dim_item_get`, all cached per house and snapshot (`ahGet`, `ahFetch`). Tabs: Обзор, Тренды, Предметы (tracker-style list with filters, sparklines, hover card), Сырьё, Вендор флип, Крафт гильдии, Крафт → NPC.
 - Money is shown as `12g 34s 5c` (`fmtCu` returns HTML with coloured letters via `--coin-g/s/c`; `fmtCuT` is the plain form for SVG text).
 - GitHub's scheduler skipped the scheduled runs at first, so a TEMPORARY pg_cron job `ah-watchdog` (`ah_watchdog()`, :50 hourly) dispatches ah.yml / dims.yml when data is stale, with a fine-grained token in `bnet_config.gh_token`. Remove it (`select cron.unschedule('ah-watchdog');`) once GitHub runs them on its own.

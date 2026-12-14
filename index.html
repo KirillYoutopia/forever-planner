@@ -1834,6 +1834,9 @@ function editing() {
   const a = document.activeElement;
   return !!a && (a.matches?.("input.nm") || a.matches?.("select") || a.matches?.(".stake input") || a.matches?.("input.ah-al"));
 }
+// Data callbacks call this: a full reload delivers ~20 collections in one go, which now costs one render, not one each.
+let renderQueued = false;
+function renderLater() { if (renderQueued) return; renderQueued = true; queueMicrotask(() => { renderQueued = false; render(); }); }
 function render() {
   if (editing()) { dirty = true; return; }
   dirty = false;
@@ -5398,14 +5401,14 @@ async function boot() {
   if (!db) { offline = true; loaded = true; render(); return; }
   dbRef = db; wantLazy(); setTimeout(ahAlertPoll, 15e3);
   writeCheck = true;
-  presence = db.presence(list => { online = list; render(); });
+  presence = db.presence(list => { online = list; renderLater(); });
   restoreLogin();
   try { if (localStorage.getItem("wf-rules-open") === "1") $("#rules").open = true; } catch {} // collapsed unless this viewer opened it
   $("#rules").addEventListener("toggle", e => { try { localStorage.setItem("wf-rules-open", e.target.open ? "1" : "0"); } catch {} });
   $("#fame-date").value = localKey();
   db.collection("votes").onSnapshot(snap => {
     votes = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-    render();
+    renderLater();
   }, () => {});
   col = db.collection("players");
   col.onSnapshot(snap => {
@@ -5416,27 +5419,27 @@ async function boot() {
     })
       .sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0) || String(a.name).localeCompare(b.name));
     loaded = true; errNote = "";
-    render();
+    renderLater();
   }, () => { offline = true; loaded = true; render(); });
   for (const [c, set] of [["wants", v => { wants = v; }], ["deaths", v => { deaths = v; }], ["tasks", v => { tasks = v; }], ["goals", v => { goals = v; }], ["orders", v => { orders = v; }]])
-    db.collection(c).onSnapshot(snap => { set(live(snap.docs)); got.add(c); render(); }, () => {});
+    db.collection(c).onSnapshot(snap => { set(live(snap.docs)); got.add(c); renderLater(); }, () => {});
   for (const [c, set] of [["bets", v => { bets = v; }], ["rolls", v => { rolls = v; }], ["pays", v => { pays = v; }]])
-    db.collection(c).onSnapshot(snap => { set(live(snap.docs)); got.add(c); render(); }, () => {});
-  db.collection("fame").onSnapshot(snap => { fameAll = snap.docs.map(d => ({ id: d.id, ...d.data() })); got.add("fame"); render(); }, () => {});
-  db.doc("guild/roster").onSnapshot(s => { guild = s.exists ? s.data() : null; got.add("guild"); render(); }, () => {});
-  db.collection("grecipes").onSnapshot(snap => { grec = Object.fromEntries(snap.docs.map(d => [d.id, d.data()])); got.add("grecipes"); render(); }, () => {});
-  db.collection("gcat").onSnapshot(snap => { gcat = Object.fromEntries(snap.docs.map(d => [d.id, d.data()])); render(); }, () => {});
+    db.collection(c).onSnapshot(snap => { set(live(snap.docs)); got.add(c); renderLater(); }, () => {});
+  db.collection("fame").onSnapshot(snap => { fameAll = snap.docs.map(d => ({ id: d.id, ...d.data() })); got.add("fame"); renderLater(); }, () => {});
+  db.doc("guild/roster").onSnapshot(s => { guild = s.exists ? s.data() : null; got.add("guild"); renderLater(); }, () => {});
+  db.collection("grecipes").onSnapshot(snap => { grec = Object.fromEntries(snap.docs.map(d => [d.id, d.data()])); got.add("grecipes"); renderLater(); }, () => {});
+  db.collection("gcat").onSnapshot(snap => { gcat = Object.fromEntries(snap.docs.map(d => [d.id, d.data()])); renderLater(); }, () => {});
   db.doc("news/forever").onSnapshot(sn => { news = sn.exists ? sn.data() : null; got.add("news"); renderNews(); }, () => {});
-  db.doc("guild/dungeons").onSnapshot(sn => { gdung = sn.exists ? sn.data() : null; render(); }, () => {});
-  db.doc("guild/achinfo").onSnapshot(sn => { gach = sn.exists ? sn.data() : null; render(); }, () => {});
-  db.collection("gzones").onSnapshot(snap => { gzones = Object.fromEntries(snap.docs.map(d => [d.id, d.data()])); render(); }, () => {});
-  db.collection("gchars").onSnapshot(snap => { gchars = Object.fromEntries(snap.docs.map(d => [d.id, d.data()])); render(); }, () => {});
-  db.doc("gtalents/forever").onSnapshot(sn => { gtal = sn.exists ? sn.data() : null; render(); }, () => {});
-  db.collection("wchars").onSnapshot(snap => { wchars = Object.fromEntries(snap.docs.map(d => [d.id, d.data()])); render(); }, () => {});
-  db.collection("glevels").onSnapshot(snap => { glevels = snap.docs.map(d => ({ id: d.id, ...d.data() })); render(); }, () => {});
+  db.doc("guild/dungeons").onSnapshot(sn => { gdung = sn.exists ? sn.data() : null; renderLater(); }, () => {});
+  db.doc("guild/achinfo").onSnapshot(sn => { gach = sn.exists ? sn.data() : null; renderLater(); }, () => {});
+  db.collection("gzones").onSnapshot(snap => { gzones = Object.fromEntries(snap.docs.map(d => [d.id, d.data()])); renderLater(); }, () => {});
+  db.collection("gchars").onSnapshot(snap => { gchars = Object.fromEntries(snap.docs.map(d => [d.id, d.data()])); renderLater(); }, () => {});
+  db.doc("gtalents/forever").onSnapshot(sn => { gtal = sn.exists ? sn.data() : null; renderLater(); }, () => {});
+  db.collection("wchars").onSnapshot(snap => { wchars = Object.fromEntries(snap.docs.map(d => [d.id, d.data()])); renderLater(); }, () => {});
+  db.collection("glevels").onSnapshot(snap => { glevels = snap.docs.map(d => ({ id: d.id, ...d.data() })); renderLater(); }, () => {});
   db.doc("meta/settings").onSnapshot(s => {
     settings = { size: s.exists && s.data().size === 10 ? 10 : 5 };
-    render();
+    renderLater();
   }, () => {});
 }
 $("#rd-cards").innerHTML = RAIDS.map(r => `<div class="dtile rd-tile"><span class="dart"><img src="${esc(r.art)}" alt="" loading="lazy" onerror="this.remove()"><span class="dnew">Soon</span></span>

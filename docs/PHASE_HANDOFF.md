@@ -2,6 +2,19 @@
 
 ## NEXT SESSION — start here (written 2026-11-23)
 
+**2026-12-14, later** (branch `claude/practical-volta-w03pp2`, page changes NOT merged, SQL NOT applied):
+- `ah_hist_c` replaces `ah_spark_c`: whole values per point, read by `ah_spark` and `ah_item`. Rolled-back live test:
+  `ah_item` 32 ms (was ~870 ms; 747 of it the hourly part), output identical for 4 items; `ah_spark` 200 items 141 ms;
+  build 16 s; 27 MB. supabase.sql drops `ah_spark_c`, `ah_spark_refresh` and job 'ah-spark', schedules 'ah-hist'.
+- Renders: store.js emits per collection, page data callbacks use `renderLater()` (microtask). Fake-Supabase Playwright
+  test (375 px): one gchars realtime event = 1 render (old code: 22), docs loaded once on open (old: twice). No console errors.
+- Auction «new / gone» (open item 3): lot ids are real and persistent (current commodity lots span ids 621M-638M, hours
+  old); 7 days of t/g show no outliers: new 20-29 % of lots per hour, gone 25-38 % of units. The daily wave of lots
+  (~220k at 08:00 → ~417k at 21:00 UTC, house 113) is real: evening listing, overnight expiry. «Gone» is mostly
+  EXPIRED lots, not sales: commodities had 220k units with time_left SHORT (<30 min) and 960k MEDIUM (30 min-2 h).
+  The 856k/857k hour is older than 7 days, can't be rechecked. Idea (not done): count units in SHORT lots per item in
+  `g` and show «expired (at least)» vs «bought or cancelled».
+
 **2026-12-14** (branch `claude/practical-volta-w03pp2`; SQL APPLIED LIVE with the user's OK: `bnet_item_lvl.src`,
 `bnet_item_lvl_fill`, `ah_spark_c` (built: 7718 + 7196 items), `ah_spark_refresh`, `ah_spark`, pg_cron `ah-spark` */5.
 `ah_spark` as anon: 33 ms. Security advisors: nothing new. Page changes are on the branch, not merged):
