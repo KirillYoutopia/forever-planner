@@ -2,7 +2,7 @@
 
 ## NEXT SESSION — start here (written 2026-11-23)
 
-**2026-12-14, later** (branch `claude/practical-volta-w03pp2`, page changes NOT merged, SQL NOT applied):
+**2026-12-14, later** (merged in PR #54; SQL APPLIED LIVE with the user's OK: ah_hist_c built 7720 + 7186 items, job ah-hist, ah-spark/ah_spark_c dropped; ah_item + ah_spark as anon 285 ms together; advisors: nothing new):
 - `ah_hist_c` replaces `ah_spark_c`: whole values per point, read by `ah_spark` and `ah_item`. Rolled-back live test:
   `ah_item` 32 ms (was ~870 ms; 747 of it the hourly part), output identical for 4 items; `ah_spark` 200 items 141 ms;
   build 16 s; 27 MB. supabase.sql drops `ah_spark_c`, `ah_spark_refresh` and job 'ah-spark', schedules 'ah-hist'.
