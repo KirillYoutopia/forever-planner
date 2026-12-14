@@ -1965,32 +1965,65 @@ $$;
 revoke execute on function public.dim_item_ids(), public.dim_item_get(int) from public;
 grant execute on function public.dim_item_ids(), public.dim_item_get(int) to anon, authenticated;
 
--- 2026-11-22: TEMPORARY watchdog for GitHub's scheduler, which skipped every scheduled run of ah.yml on its first day.
--- At :50 every hour: if the newest auction snapshot is more than 75 minutes old, ask GitHub to run ah.yml; if the item
--- descriptions are more than 26 hours old, ask it to run dims.yml. When GitHub's own schedule works, this never fires.
+-- 2026-12-14: what starts the GitHub Actions jobs. GitHub's own schedule ran ah.yml only 2 times out of 30 (best-effort
+-- and often skipped), so ah.yml has no schedule any more and this job starts it. Blizzard refreshes the snapshot once an
+-- hour at a minute that drifts from day to day (seen :03-:06, :17-:21, :37), so ah_poll() asks every 5 minutes whether
+-- it has: a GET of each house's commodities with If-Modified-Since = our newest snapshot answers 304 with no body when
+-- nothing changed (HEAD is not supported: 404). On a newer snapshot it starts ah.yml, then waits 8 minutes before asking
+-- again (the run takes ~30 s; a failed run is retried after that). Data reach the page ~3-6 minutes after Blizzard,
+-- instead of ~45 with the old :50 watchdog. dims.yml (scheduled daily, often hours late) is started here when the item
+-- descriptions are over 26 hours old, at most every 6 hours.
 -- Needs a fine-grained GitHub token (this repository only, Actions: read and write), stored by hand, never committed:
 --   insert into public.bnet_config (k, v) values ('gh_token', '...') on conflict (k) do update set v = excluded.v;
--- Optional 'gh_repo' (default KirillYoutopia/forever-planner). To retire it: select cron.unschedule('ah-watchdog');
-create or replace function public.ah_watchdog()
+-- Optional 'gh_repo' (default KirillYoutopia/forever-planner). Last starts are kept in bnet_config 'gh_started:<workflow>'.
+create or replace function public.ah_poll()
 returns jsonb language plpgsql security definer set search_path = public, extensions as $$
-declare tok text; repo text; st int; out jsonb := '{}'::jsonb; wf text;
+declare tok text; repo text; cid text; sec text; btok text; st int; hs int; since timestamptz; out jsonb := '{}'::jsonb;
+        wf text; want text[] := '{}';
 begin
+  if not pg_try_advisory_xact_lock(4273013) then return jsonb_build_object('busy', true); end if;
   select v into tok from bnet_config where k = 'gh_token';
   if coalesce(tok, '') = '' then return jsonb_build_object('skipped', 'no gh_token'); end if;
   repo := coalesce((select v from bnet_config where k = 'gh_repo'), 'KirillYoutopia/forever-planner');
   if repo !~ '^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$' then raise exception 'bad gh_repo'; end if;
   perform http_set_curlopt('CURLOPT_TIMEOUT', '20');
-  for wf in select x from unnest(array[
-      case when coalesce((select max(at) from ah_hour), '-infinity') < now() - interval '75 minutes' then 'ah.yml' end,
-      case when coalesce((select max(at) from dim_item), '-infinity') < now() - interval '26 hours' then 'dims.yml' end]) x
-    where x is not null loop
+  -- auction snapshot: only when the last start is over 8 minutes ago
+  if coalesce((select v::timestamptz from bnet_config where k = 'gh_started:ah.yml'), '-infinity') < now() - interval '8 minutes' then
+    select v into cid from bnet_config where k = 'client_id';
+    select v into sec from bnet_config where k = 'client_secret';
+    select h.status, h.content::jsonb->>'access_token' into st, btok from http(('POST', 'https://oauth.battle.net/token',
+      array[http_header('Authorization', 'Basic ' || replace(encode(convert_to(cid || ':' || sec, 'utf8'), 'base64'), E'\n', ''))],
+      'application/x-www-form-urlencoded', 'grant_type=client_credentials')::http_request) h;
+    if st <> 200 then raise exception 'battle.net token: HTTP %', st; end if;
+    foreach hs in array array[113, 116] loop
+      since := coalesce((select max(at) from ah_hour where house = hs), '-infinity');
+      select h.status into st from http(('GET',
+        format('https://eu.api.blizzard.com/data/wow/ruleset/1/auctions/%s/commodities?namespace=dynamic-forever-eu&locale=en_US', hs),
+        array[http_header('Authorization', 'Bearer ' || btok)]
+          || case when since > '-infinity' then array[http_header('If-Modified-Since', to_char(since at time zone 'GMT', 'Dy, DD Mon YYYY HH24:MI:SS "GMT"'))]
+                  else '{}'::http_header[] end, null, null)::http_request) h;
+      out := out || jsonb_build_object(hs::text, st);  -- 304 = nothing new
+      if st = 200 then want := array['ah.yml']; exit; end if;
+    end loop;
+  end if;
+  if coalesce((select max(at) from dim_item), '-infinity') < now() - interval '26 hours'
+     and coalesce((select v::timestamptz from bnet_config where k = 'gh_started:dims.yml'), '-infinity') < now() - interval '6 hours' then
+    want := want || 'dims.yml';
+  end if;
+  foreach wf in array want loop
     select h.status into st from http(('POST', format('https://api.github.com/repos/%s/actions/workflows/%s/dispatches', repo, wf),
       array[http_header('Authorization', 'Bearer ' || tok), http_header('Accept', 'application/vnd.github+json'),
-            http_header('User-Agent', 'forever-planner-watchdog')],
+            http_header('User-Agent', 'forever-planner-poll')],
       'application/json', '{"ref":"main"}')::http_request) h;
     out := out || jsonb_build_object(wf, st);  -- 204 = started
+    if st = 204 then
+      insert into bnet_config (k, v) values ('gh_started:' || wf, now()::text) on conflict (k) do update set v = excluded.v;
+    end if;
   end loop;
   return out;
 end $$;
-revoke execute on function public.ah_watchdog() from public, anon, authenticated;
-select cron.schedule('ah-watchdog', '50 * * * *', 'select public.ah_watchdog()');
+revoke execute on function public.ah_poll() from public, anon, authenticated;
+select cron.schedule('ah-poll', '*/5 * * * *', 'select public.ah_poll()');
+-- Its predecessor (2026-11-22 to 2026-12-14): ah_watchdog() at :50, started ah.yml when the newest snapshot was 75 minutes old.
+select cron.unschedule('ah-watchdog') where exists (select 1 from cron.job where jobname = 'ah-watchdog');
+drop function if exists public.ah_watchdog();
