@@ -2,7 +2,14 @@
 
 ## NEXT SESSION — start here (written 2026-11-23)
 
-**2026-12-14** (branch `claude/practical-volta-w03pp2`, SQL NOT yet applied live, waiting for the user's OK):
+**2026-12-14** (branch `claude/practical-volta-w03pp2`; SQL APPLIED LIVE with the user's OK: `bnet_item_lvl.src`,
+`bnet_item_lvl_fill`, `ah_spark_c` (built: 7718 + 7196 items), `ah_spark_refresh`, `ah_spark`, pg_cron `ah-spark` */5.
+`ah_spark` as anon: 33 ms. Security advisors: nothing new. Page changes are on the branch, not merged):
+- Blizzard re-checked: static-forever item catalogue is INCOMPLETE (works for e.g. Thunderfury, has ids up to 293714, but
+  7000-8000 has 366 search pages vs 566 in classic1x; 272411/276744 missing everywhere, media exists). Profile equipment has
+  no `level`. Almost all cached levels actually come from classic1x. wago.tools has the Forever client (`wowf`
+  1.60.1.71346): ItemSparse would be a first-hand source (option B, not done; reading it via the db `http` gave an empty body).
+  armorywowforever.com answers 403 to automated requests.
 - GearScore too low (Swift 719, armory 787): formula is right; two new Forever items (Arcanoweave Cloak 272411 = ilvl 65,
   Zarla's Snack Pouch 276744 = ilvl 55) are not in Blizzard's item API (404 in static-forever / classic1x / classic), so
   `bnet_item_lvl` held 0. Fix: `bnet_item_lvl_fill` falls back to Wowhead's tooltip, adds `src`, retries 0 after a day.
