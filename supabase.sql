@@ -509,9 +509,12 @@ create table if not exists public.bnet_icons (id bigint primary key, icon text n
 alter table public.bnet_icons enable row level security;
 revoke all on public.bnet_icons from anon, authenticated;
 -- 2026-12-01: item level per item id. Around 25 Nov Blizzard stopped sending equipped_item_level (profile) and level (each
--- equipped item), so both come from Blizzard's static item data now. lvl 0 = the item is in neither namespace (not asked
--- again); many new Forever items are missing there, and by the owner's choice no other source is used for item levels.
+-- equipped item), so both come from Blizzard's static item data now. lvl 0 = no source knows the item (asked
+-- again after a day); many new Forever items are missing there. 2026-12-14: those now fall back to Wowhead (see bnet_item_lvl_fill),
+-- because without them GearScore came out lower than the Forever armories show (Swift: 719 instead of 787).
 create table if not exists public.bnet_item_lvl (id bigint primary key, lvl smallint not null, at timestamptz not null default now());
+-- 2026-12-14: where the level came from: blizzard / wowhead (new Forever items Blizzard's API doesn't have) / none (0, retried daily)
+alter table public.bnet_item_lvl add column if not exists src text;
 alter table public.bnet_item_lvl enable row level security;
 revoke all on public.bnet_item_lvl from anon, authenticated;
 
@@ -704,20 +707,31 @@ revoke execute on function public.bnet_talents(jsonb) from public, anon, authent
 
 -- 2026-12-01: fill bnet_item_lvl for up to p_max missing item ids. WoW Forever items are in static-forever, the classic
 -- ones (e.g. Lightforge Helm) only in static-classic1x. A failed request (not 200/404) inserts nothing, so it is retried later.
+-- 2026-12-14: some new Forever items (e.g. Arcanoweave Cloak 272411) are in neither namespace, which made GearScore and the
+-- average item level too low. Those fall back to Wowhead's tooltip (src 'wowhead'); an id still unknown is stored as 0
+-- (src 'none') and asked again after a day.
 create or replace function public.bnet_item_lvl_fill(p_region text, p_hdr http_header[], p_ids bigint[], p_max int)
 returns int language plpgsql security definer set search_path = public, extensions as $$
-declare mid bigint; ns text; st int; body text; lv int; ok boolean; n int := 0;
+declare mid bigint; ns text; st int; body text; lv int; ok boolean; sr text; n int := 0;
 begin
-  for mid in select distinct x from unnest(p_ids) x where x is not null and not exists (select 1 from bnet_item_lvl l where l.id = x) loop
+  for mid in select distinct x from unnest(p_ids) x where x is not null
+             and not exists (select 1 from bnet_item_lvl l where l.id = x and (l.lvl > 0 or l.at > now() - interval '1 day')) loop
     exit when n >= p_max;
-    n := n + 1; lv := null; ok := true;
+    n := n + 1; lv := null; ok := true; sr := 'none';
     foreach ns in array array['static-forever-', 'static-classic1x-'] loop
       select h.status, h.content into st, body from http(('GET',
         format('https://%s.api.blizzard.com/data/wow/item/%s?namespace=%s%s&locale=en_US', p_region, mid, ns, p_region), p_hdr, null, null)::http_request) h;
-      if st = 200 then lv := (body::jsonb->>'level')::int; exit; end if;
+      if st = 200 then lv := (body::jsonb->>'level')::int; sr := 'blizzard'; exit; end if;
       if st <> 404 then ok := false; exit; end if;
     end loop;
-    if ok then insert into bnet_item_lvl (id, lvl) values (mid, coalesce(lv, 0)) on conflict (id) do nothing; end if;
+    if ok and coalesce(lv, 0) = 0 then
+      select h.status, h.content into st, body from http(('GET', format('https://nether.wowhead.com/tooltip/item/%s?dataEnv=16', mid),
+        array[http_header('User-Agent', 'KuteExpats guild site (+https://kirillyoutopia.github.io/forever-planner/)')], null, null)::http_request) h;
+      if st = 200 and body ~ 'Item Level <!--ilvl-->[0-9]+' then lv := substring(body from 'Item Level <!--ilvl-->([0-9]+)')::int; sr := 'wowhead';
+      elsif st not in (200, 404) then ok := false; end if;
+    end if;
+    if ok then insert into bnet_item_lvl (id, lvl, src, at) values (mid, coalesce(lv, 0), sr, now())
+               on conflict (id) do update set lvl = excluded.lvl, src = excluded.src, at = excluded.at; end if;
   end loop;
   return n;
 end $$;
@@ -1839,14 +1853,58 @@ returns jsonb language sql stable security definer set search_path = public as $
       select e.key k, sum(coalesce((e.value->>2)::bigint, 0)) gone, sum(coalesce((e.value->>1)::bigint, 0)) nw
       from rows r, jsonb_each(r.g) e group by e.key) x), '{}'::jsonb));
 $$;
+-- 2026-12-14: sparklines come from a cache, one row per house and item. Reading them straight from ah_hour unpacked all
+-- 7 days of snapshots (15 MB) per call: 1.3 s on average, up to 3 s, so it often hit anon's statement_timeout.
+-- ah_spark_refresh() (pg_cron 'ah-spark', every 5 minutes; does nothing when no new snapshot, ~30 ms) appends each new
+-- snapshot's market price (~3 s per house). Points older than 7 days are cut from a row once they are a day past that (so
+-- each row is rewritten with the cut about once a day, not every hour), and ah_spark filters them out meanwhile. An empty
+-- cache for a house is built in full from ah_hour (~10 s); `truncate ah_spark_c;` forces that rebuild.
+-- Measured live in a rolled-back test (2026-12-14): reading 200 items 31 ms (was 1.3 s on average); same points as ah_hour.
+create table if not exists public.ah_spark_c (house int not null, id int not null, pts jsonb not null, last timestamptz not null,
+  primary key (house, id));
+alter table public.ah_spark_c enable row level security;
+revoke all on public.ah_spark_c from anon, authenticated;
+
+create or replace function public.ah_spark_refresh()
+returns int language plpgsql security definer set search_path = public as $$
+declare hs int; mark timestamptz; s record; n int := 0; cut numeric := floor(extract(epoch from now() - interval '7 days') * 1000);
+        late numeric := cut - 86400000;
+begin
+  if not pg_try_advisory_xact_lock(4273011) then return 0; end if;
+  foreach hs in array array[113, 116] loop
+    select max(last) into mark from ah_spark_c where house = hs;
+    if mark is null then
+      insert into ah_spark_c (house, id, pts, last)
+      select hs, e.key::int, jsonb_agg(jsonb_build_array(floor(extract(epoch from h.at) * 1000), e.value->1) order by h.at), max(h.at)
+      from ah_hour h, jsonb_each(h.d) e where h.house = hs and e.key ~ '^[0-9]{1,9}$' group by e.key
+      on conflict (house, id) do nothing;
+      n := n + 1;
+      continue;
+    end if;
+    for s in select at, d from ah_hour where house = hs and at > mark order by at loop
+      insert into ah_spark_c (house, id, pts, last)
+      select hs, e.key::int, jsonb_build_array(jsonb_build_array(floor(extract(epoch from s.at) * 1000), e.value->1)), s.at
+      from jsonb_each(s.d) e where e.key ~ '^[0-9]{1,9}$'
+      on conflict (house, id) do update set
+        pts = case when (ah_spark_c.pts->0->>0)::numeric < late
+                   then coalesce((select jsonb_agg(x) from jsonb_array_elements(ah_spark_c.pts) x where (x->>0)::numeric >= cut), '[]'::jsonb)
+                   else ah_spark_c.pts end || excluded.pts,
+        last = excluded.last;
+      n := n + 1;
+    end loop;
+  end loop;
+  delete from ah_spark_c where last < now() - interval '7 days';
+  return n;
+end $$;
+revoke execute on function public.ah_spark_refresh() from public, anon, authenticated;
+select cron.schedule('ah-spark', '*/5 * * * *', 'select public.ah_spark_refresh()');
+
 create or replace function public.ah_spark(p_house int, p_ids int[])
 returns jsonb language sql stable security definer set search_path = public as $$
-  -- each snapshot is unpacked once (jsonb_each), not once per id
-  select coalesce(jsonb_object_agg(k, pts), '{}'::jsonb) from (
-    select e.key k, jsonb_agg(jsonb_build_array(floor(extract(epoch from h.at) * 1000), e.value->1) order by h.at) pts
-    from ah_hour h, jsonb_each(h.d) e
-    where h.house = p_house and e.key = any (array(select distinct i::text from unnest(p_ids[1:200]) i))
-    group by e.key) x;
+  select coalesce(jsonb_object_agg(c.id::text, case when (c.pts->0->>0)::numeric >= x.cut then c.pts
+           else (select jsonb_agg(p) from jsonb_array_elements(c.pts) p where (p->>0)::numeric >= x.cut) end), '{}'::jsonb)
+  from ah_spark_c c, (select floor(extract(epoch from now() - interval '7 days') * 1000) cut) x
+  where c.house = p_house and c.id = any (p_ids[1:200]);
 $$;
 revoke execute on function public.ah_prev_g(int), public.ah_flow24(int), public.ah_spark(int, int[]) from public;
 grant execute on function public.ah_prev_g(int), public.ah_flow24(int), public.ah_spark(int, int[]) to anon, authenticated;

@@ -30,8 +30,8 @@
     const key = (c, i) => c + "/" + i;
     const emit = () => listeners.forEach(fn => { try { fn(); } catch (e) { console.error(e); } });
 
-    // Big collections only some pages need (gcat ~1.2 MB): loaded on the first want(coll), then kept live like the rest.
-    const LAZY = ["gcat", "gtalents"], wanted = new Set();
+    // Big collections only some pages need (gcat ~1.2 MB, wchars ~0.5 MB): loaded on the first want(coll), then kept live like the rest.
+    const LAZY = ["gcat", "gtalents", "wchars"], wanted = new Set();
     const skip = c => LAZY.includes(c) && !wanted.has(c);
     async function loadAll() {
       const off = LAZY.filter(skip);
@@ -41,8 +41,10 @@
       if (error) throw error;
       cache.clear();
       for (const r of data) cache.set(key(r.coll, r.id), r.data || {});
+      loadedAt = Date.now();
       emit();
     }
+    let loadedAt = 0, subscribed = false, hiddenAt = 0;
     await loadAll();
 
     // Live sync: apply each change straight from the realtime payload.
@@ -53,9 +55,18 @@
         else if (p.new?.coll) cache.set(key(p.new.coll, p.new.id), p.new.data || {});
         emit();
       })
-      .subscribe(status => { if (status === "SUBSCRIBED") loadAll().catch(() => {}); });
-    // Safety net if a realtime event is missed (laptop sleep, flaky Wi-Fi).
-    document.addEventListener("visibilitychange", () => { if (!document.hidden) loadAll().catch(() => {}); });
+      // A re-subscribe (after a dropped connection) reloads everything; the first one doesn't when the initial load finished less
+      // than 5 s before, so opening the page no longer downloads all of docs twice.
+      .subscribe(status => {
+        if (status !== "SUBSCRIBED") return;
+        const again = subscribed || Date.now() - loadedAt > 5000; subscribed = true;
+        if (again) loadAll().catch(() => {});
+      });
+    // Safety net if a realtime event is missed (laptop sleep, flaky Wi-Fi): reload when the tab comes back after a minute or more.
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) { hiddenAt = Date.now(); return; }
+      if (Date.now() - hiddenAt > 60000) loadAll().catch(() => {});
+    });
 
     const fail = error => { if (error) { const e = new Error(error.message); e.code = error.code; throw e; } };
     const ref = (coll, id) => ({

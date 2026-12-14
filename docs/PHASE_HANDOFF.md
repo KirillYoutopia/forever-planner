@@ -2,6 +2,17 @@
 
 ## NEXT SESSION — start here (written 2026-11-23)
 
+**2026-12-14** (branch `claude/practical-volta-w03pp2`, SQL NOT yet applied live, waiting for the user's OK):
+- GearScore too low (Swift 719, armory 787): formula is right; two new Forever items (Arcanoweave Cloak 272411 = ilvl 65,
+  Zarla's Snack Pouch 276744 = ilvl 55) are not in Blizzard's item API (404 in static-forever / classic1x / classic), so
+  `bnet_item_lvl` held 0. Fix: `bnet_item_lvl_fill` falls back to Wowhead's tooltip, adds `src`, retries 0 after a day.
+  96 cached zeros, 40 equipped items on 16 characters were affected. With 65/55 the formula gives exactly 787.
+- Speed: `ah_spark` cache (`ah_spark_c` + `ah_spark_refresh()`, pg_cron `ah-spark` */5): rolled-back live test 31 ms for
+  200 items (was 1.3 s average, up to 3 s); append ~3 s per house per snapshot; full build ~10-15 s once.
+  Page: `wchars` (~500 KB) lazy; docs no longer loaded twice on open (first SUBSCRIBED); tab-visible reload only after 60 s
+  hidden; roadmap 1.4 MB PNG → 93 KB WebP, lazy. Not measured end to end (this container can't reach Supabase).
+- Still slow: `ah_item` (0.65 s avg, up to 2.7 s), `ah_flow24` (0.36 s). `glevels` grows ~10 KB/day in the initial load.
+
 **State**: work of 2026-11-23 is in the working tree of `redesign/v2`, NOT committed (the user commits / merges on request).
 `patch_doc` with the new rules IS live in the database (applied 2026-11-23 with the user's approval, checked with a rolled-back
 test: 9/9 cases as expected). Until the page is merged, the live site still shows «Рассчитались» to the payer too, and that write
