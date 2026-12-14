@@ -2810,11 +2810,11 @@ function renderAdmin() {
     return `<tr><td><span class="adm-dot ${c}" aria-hidden="true"></span>${esc(label)}</td><td title="${esc(admWhen(at))}">${esc(admAgo(at))}</td><td class="cap">${c === "ok" ? "fresh" : c === "amber" ? "late" : "stale"}</td></tr>`;
   });
   // 2. run now
-  const runBtn = (what, label, last, note) => `<div class="adm-run"><button type="button" class="ob" data-act="admrun" data-v="${what}" ${adm.busy ? "disabled" : ""}>${adm.busy === what ? "Starting…" : label}</button>
-    <span class="cap">${note} Last manual or automatic start: ${esc(admAgo(last))}.</span></div>`;
-  const run = runBtn("guild", "Sync the guild", gh["admin_run:guild"], "Roster, characters, recipes, streamers. Runs on its own every hour; a manual run waits 10 minutes before the next.")
-    + runBtn("ah", "Fetch the auction", gh["gh_started:ah.yml"], "Starts the GitHub job now. It does nothing if Blizzard has no newer snapshot.")
-    + runBtn("dims", "Refresh item descriptions", gh["gh_started:dims.yml"], "Runs once a day on its own.");
+  const runBtn = (what, label, last, note, lastLbl) => `<div class="adm-run"><button type="button" class="ob" data-act="admrun" data-v="${what}" ${adm.busy ? "disabled" : ""}>${adm.busy === what ? "Starting…" : label}</button>
+    <span class="cap">${note} ${lastLbl}: ${esc(admAgo(last))}.</span></div>`;
+  const run = runBtn("guild", "Sync the guild", gh["admin_run:guild"], "Roster, characters, recipes, streamers. Runs on its own every hour; a manual run waits 10 minutes before the next.", "Last manual run")
+    + runBtn("ah", "Fetch the auction", gh["gh_started:ah.yml"], "Starts the GitHub job now. It does nothing if Blizzard has no newer snapshot.", "Last started")
+    + runBtn("dims", "Refresh item descriptions", gh["gh_started:dims.yml"], "Runs once a day on its own.", "Last started from here or by the auction check");
   // 3. jobs
   const jobs = (st.jobs || []).map(j => {
     const bad = j.last_status === "failed";
