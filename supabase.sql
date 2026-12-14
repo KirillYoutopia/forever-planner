@@ -1750,16 +1750,9 @@ returns jsonb language sql stable security definer set search_path = public as $
   select jsonb_build_object('at', floor(extract(epoch from at) * 1000), 'd', d)
   from ah_hour where house = p_house order by at desc limit 1;
 $$;
-create or replace function public.ah_item(p_house int, p_item int)
-returns jsonb language sql stable security definer set search_path = public as $$
-  select jsonb_build_object(
-    'h', coalesce((select jsonb_agg(jsonb_build_array(floor(extract(epoch from at) * 1000), x.v) order by at)
-                   from ah_hour, lateral (select d->(p_item::text) v) x where house = p_house and x.v is not null), '[]'::jsonb),
-    'd', coalesce((select jsonb_agg(jsonb_build_array(day, x.v) order by day)
-                   from ah_day, lateral (select d->(p_item::text) v) x where house = p_house and x.v is not null), '[]'::jsonb));
-$$;
-revoke execute on function public.ah_latest(int), public.ah_item(int, int) from public;
-grant execute on function public.ah_latest(int), public.ah_item(int, int) to anon, authenticated;
+-- ah_item (one item's history) is defined further down, after the cache it reads (ah_hist_c).
+revoke execute on function public.ah_latest(int) from public;
+grant execute on function public.ah_latest(int) to anon, authenticated;
 -- 2026-12-01: the latest prices of a few items (a player's watchlist), for price alerts on any page without loading the whole house
 create or replace function public.ah_watch(p_house int, p_ids int[])
 returns jsonb language sql stable security definer set search_path = public as $$
@@ -1853,59 +1846,77 @@ returns jsonb language sql stable security definer set search_path = public as $
       select e.key k, sum(coalesce((e.value->>2)::bigint, 0)) gone, sum(coalesce((e.value->>1)::bigint, 0)) nw
       from rows r, jsonb_each(r.g) e group by e.key) x), '{}'::jsonb));
 $$;
--- 2026-12-14: sparklines come from a cache, one row per house and item. Reading them straight from ah_hour unpacked all
--- 7 days of snapshots (15 MB) per call: 1.3 s on average, up to 3 s, so it often hit anon's statement_timeout.
--- ah_spark_refresh() (pg_cron 'ah-spark', every 5 minutes; does nothing when no new snapshot, ~30 ms) appends each new
--- snapshot's market price (~3 s per house). Points older than 7 days are cut from a row once they are a day past that (so
--- each row is rewritten with the cut about once a day, not every hour), and ah_spark filters them out meanwhile. An empty
--- cache for a house is built in full from ah_hour (~10 s); `truncate ah_spark_c;` forces that rebuild.
--- Measured live in a rolled-back test (2026-12-14): reading 200 items 31 ms (was 1.3 s on average); same points as ah_hour.
-create table if not exists public.ah_spark_c (house int not null, id int not null, pts jsonb not null, last timestamptz not null,
+-- 2026-12-14: one item's hourly history comes from a cache, one row per house and item: pts = [[ms, value]] with the
+-- snapshot's whole value [min, market, qty, lots, ...] (the same as ah_hour.d). Reading straight from ah_hour unpacked all
+-- 7 days of snapshots (15 MB) per call: sparklines 1.3 s on average (up to 3 s, so they hit anon's statement_timeout),
+-- an item's card 0.75 s. ah_hist_refresh() (pg_cron 'ah-hist', every 5 minutes; ~30 ms when there is no new snapshot)
+-- appends each new snapshot (~3 s per house). Points older than 7 days are cut from a row once they are a day past that
+-- (each row is rewritten with the cut about once a day, not every hour); readers filter them out meanwhile. An empty cache
+-- for a house is built in full from ah_hour (~15 s); `truncate ah_hist_c;` forces that rebuild.
+-- First version (same day): ah_spark_c with the market price only, job 'ah-spark'; dropped below.
+create table if not exists public.ah_hist_c (house int not null, id int not null, pts jsonb not null, last timestamptz not null,
   primary key (house, id));
-alter table public.ah_spark_c enable row level security;
-revoke all on public.ah_spark_c from anon, authenticated;
+alter table public.ah_hist_c enable row level security;
+revoke all on public.ah_hist_c from anon, authenticated;
 
-create or replace function public.ah_spark_refresh()
+create or replace function public.ah_hist_refresh()
 returns int language plpgsql security definer set search_path = public as $$
 declare hs int; mark timestamptz; s record; n int := 0; cut numeric := floor(extract(epoch from now() - interval '7 days') * 1000);
         late numeric := cut - 86400000;
 begin
-  if not pg_try_advisory_xact_lock(4273011) then return 0; end if;
+  if not pg_try_advisory_xact_lock(4273012) then return 0; end if;
   foreach hs in array array[113, 116] loop
-    select max(last) into mark from ah_spark_c where house = hs;
+    select max(last) into mark from ah_hist_c where house = hs;
     if mark is null then
-      insert into ah_spark_c (house, id, pts, last)
-      select hs, e.key::int, jsonb_agg(jsonb_build_array(floor(extract(epoch from h.at) * 1000), e.value->1) order by h.at), max(h.at)
+      insert into ah_hist_c (house, id, pts, last)
+      select hs, e.key::int, jsonb_agg(jsonb_build_array(floor(extract(epoch from h.at) * 1000), e.value) order by h.at), max(h.at)
       from ah_hour h, jsonb_each(h.d) e where h.house = hs and e.key ~ '^[0-9]{1,9}$' group by e.key
       on conflict (house, id) do nothing;
       n := n + 1;
       continue;
     end if;
     for s in select at, d from ah_hour where house = hs and at > mark order by at loop
-      insert into ah_spark_c (house, id, pts, last)
-      select hs, e.key::int, jsonb_build_array(jsonb_build_array(floor(extract(epoch from s.at) * 1000), e.value->1)), s.at
+      insert into ah_hist_c (house, id, pts, last)
+      select hs, e.key::int, jsonb_build_array(jsonb_build_array(floor(extract(epoch from s.at) * 1000), e.value)), s.at
       from jsonb_each(s.d) e where e.key ~ '^[0-9]{1,9}$'
       on conflict (house, id) do update set
-        pts = case when (ah_spark_c.pts->0->>0)::numeric < late
-                   then coalesce((select jsonb_agg(x) from jsonb_array_elements(ah_spark_c.pts) x where (x->>0)::numeric >= cut), '[]'::jsonb)
-                   else ah_spark_c.pts end || excluded.pts,
+        pts = case when (ah_hist_c.pts->0->>0)::numeric < late
+                   then coalesce((select jsonb_agg(x) from jsonb_array_elements(ah_hist_c.pts) x where (x->>0)::numeric >= cut), '[]'::jsonb)
+                   else ah_hist_c.pts end || excluded.pts,
         last = excluded.last;
       n := n + 1;
     end loop;
   end loop;
-  delete from ah_spark_c where last < now() - interval '7 days';
+  delete from ah_hist_c where last < now() - interval '7 days';
   return n;
 end $$;
-revoke execute on function public.ah_spark_refresh() from public, anon, authenticated;
-select cron.schedule('ah-spark', '*/5 * * * *', 'select public.ah_spark_refresh()');
+revoke execute on function public.ah_hist_refresh() from public, anon, authenticated;
+select cron.schedule('ah-hist', '*/5 * * * *', 'select public.ah_hist_refresh()');
 
+-- Sparklines: [[ms, market price]] of up to 200 items, last 7 days.
 create or replace function public.ah_spark(p_house int, p_ids int[])
 returns jsonb language sql stable security definer set search_path = public as $$
-  select coalesce(jsonb_object_agg(c.id::text, case when (c.pts->0->>0)::numeric >= x.cut then c.pts
-           else (select jsonb_agg(p) from jsonb_array_elements(c.pts) p where (p->>0)::numeric >= x.cut) end), '{}'::jsonb)
-  from ah_spark_c c, (select floor(extract(epoch from now() - interval '7 days') * 1000) cut) x
+  select coalesce(jsonb_object_agg(c.id::text, (select jsonb_agg(jsonb_build_array(p->0, p->1->1)) from jsonb_array_elements(c.pts) p
+                                               where (p->>0)::numeric >= x.cut)), '{}'::jsonb)
+  from ah_hist_c c, (select floor(extract(epoch from now() - interval '7 days') * 1000) cut) x
   where c.house = p_house and c.id = any (p_ids[1:200]);
 $$;
+-- One item: hourly values (7 days, from the cache) and daily ones (30 days).
+create or replace function public.ah_item(p_house int, p_item int)
+returns jsonb language sql stable security definer set search_path = public as $$
+  select jsonb_build_object(
+    'h', coalesce((select jsonb_agg(p) from ah_hist_c c, jsonb_array_elements(c.pts) p
+                   where c.house = p_house and c.id = p_item and (p->>0)::numeric >= floor(extract(epoch from now() - interval '7 days') * 1000)), '[]'::jsonb),
+    'd', coalesce((select jsonb_agg(jsonb_build_array(day, x.v) order by day)
+                   from ah_day, lateral (select d->(p_item::text) v) x where house = p_house and x.v is not null), '[]'::jsonb));
+$$;
+revoke execute on function public.ah_item(int, int) from public;
+grant execute on function public.ah_item(int, int) to anon, authenticated;
+-- The first version of the cache (2026-12-14, market price only).
+select cron.unschedule('ah-spark') where exists (select 1 from cron.job where jobname = 'ah-spark');
+drop function if exists public.ah_spark_refresh();
+drop table if exists public.ah_spark_c;
+
 revoke execute on function public.ah_prev_g(int), public.ah_flow24(int), public.ah_spark(int, int[]) from public;
 grant execute on function public.ah_prev_g(int), public.ah_flow24(int), public.ah_spark(int, int[]) to anon, authenticated;
 

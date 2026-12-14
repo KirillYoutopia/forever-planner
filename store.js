@@ -26,9 +26,14 @@
     if (!cfg.supabaseUrl || !cfg.supabaseAnonKey || !window.supabase) return null;
     const sb = window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseAnonKey);
     const cache = new Map();          // "coll/id" -> data
-    const listeners = new Set();      // () => void
+    const listeners = new Map();      // () => void -> the collection it watches
     const key = (c, i) => c + "/" + i;
-    const emit = () => listeners.forEach(fn => { try { fn(); } catch (e) { console.error(e); } });
+    // Calls the listeners of the collections that changed (all of them after a full load): a change to one character
+    // used to call every listener, ~25 page renders per event.
+    const emit = (...colls) => listeners.forEach((c, fn) => {
+      if (colls.length && !colls.includes(c)) return;
+      try { fn(); } catch (e) { console.error(e); }
+    });
 
     // Big collections only some pages need (gcat ~1.2 MB, wchars ~0.5 MB): loaded on the first want(coll), then kept live like the rest.
     const LAZY = ["gcat", "gtalents", "wchars"], wanted = new Set();
@@ -53,7 +58,8 @@
         if (skip(p.new?.coll || p.old?.coll)) return;
         if (p.eventType === "DELETE") { if (p.old?.coll) cache.delete(key(p.old.coll, p.old.id)); }
         else if (p.new?.coll) cache.set(key(p.new.coll, p.new.id), p.new.data || {});
-        emit();
+        const c = p.new?.coll || p.old?.coll;
+        if (c) emit(c); else emit();
       })
       // A re-subscribe (after a dropped connection) reloads everything; the first one doesn't when the initial load finished less
       // than 5 s before, so opening the page no longer downloads all of docs twice.
@@ -71,20 +77,20 @@
     const fail = error => { if (error) { const e = new Error(error.message); e.code = error.code; throw e; } };
     const ref = (coll, id) => ({
       async update(patch) {
-        cache.set(key(coll, id), merge(cache.get(key(coll, id)) || {}, patch)); emit();
+        cache.set(key(coll, id), merge(cache.get(key(coll, id)) || {}, patch)); emit(coll);
         const { error } = await sb.rpc("patch_doc", { p_token: token, p_coll: coll, p_id: id, p_patch: patch });
         if (error) { await loadAll().catch(() => {}); fail(error); }
       },
       // The database only accepts merges through patch_doc (no direct writes, no deletes),
       // so set() merges too: callers always pass the same keys, which makes it a replace in practice.
       async set(data) {
-        cache.set(key(coll, id), merge(cache.get(key(coll, id)) || {}, data)); emit();
+        cache.set(key(coll, id), merge(cache.get(key(coll, id)) || {}, data)); emit(coll);
         const { error } = await sb.rpc("patch_doc", { p_token: token, p_coll: coll, p_id: id, p_patch: data });
         if (error) { await loadAll().catch(() => {}); fail(error); }
       },
       onSnapshot(cb) {
         const fn = () => { const d = cache.get(key(coll, id)); cb({ exists: d !== undefined, data: () => d }); };
-        listeners.add(fn); fn();
+        listeners.set(fn, coll); fn();
         return () => listeners.delete(fn);
       },
     });
@@ -94,7 +100,7 @@
       async call(fn, args, coll, id) {
         const { data, error } = await sb.rpc(fn, args);
         if (error) fail(error);
-        if (coll && id && data && typeof data === "object") { cache.set(key(coll, id), data); emit(); }
+        if (coll && id && data && typeof data === "object") { cache.set(key(coll, id), data); emit(coll); }
         return data;
       },
       doc(path) { const [c, i] = path.split("/"); return ref(c, i); },
@@ -104,7 +110,7 @@
         const { data, error } = await sb.from("docs").select("coll,id,data").eq("coll", coll);
         if (error) { wanted.delete(coll); return; }
         for (const r of data) cache.set(key(r.coll, r.id), r.data || {});
-        emit();
+        emit(coll);
       },
       collection(coll) {
         return {
@@ -116,7 +122,7 @@
               for (const [k, d] of cache) if (k.startsWith(coll + "/")) docs.push({ id: k.slice(coll.length + 1), data: () => d });
               cb({ docs });
             };
-            listeners.add(fn); fn();
+            listeners.set(fn, coll); fn();
             return () => listeners.delete(fn);
           },
         };
