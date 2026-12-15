@@ -1,4 +1,4 @@
-/* Homepage V3 (preview). Loaded only by homepage-v3.html; every rule is under body.v3 or a .v3- class. */
+/* Homepage V3 (preview). Loaded only by v3.html; every rule is under body.v3 or a .v3- class. */
 
 /* ---------- tokens ---------- */
 .v3 {
@@ -15,6 +15,9 @@
   --v3-muted: #a7a194;
   --v3-warn: #d9a05b;
   --v3-focus: #e8c77f;
+  --v3-ink: #1a1203;      /* text on gold */
+  --v3-dim: #8a8478;      /* placeholders, unknown values */
+  --v3-line-hi: #46555e;  /* hovered input border */
   --v3-radius: 14px;
   --v3-radius-sm: 9px;
   --v3-font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
@@ -38,7 +41,7 @@ body.v3 {
 .v3 :focus-visible { outline: 2px solid var(--v3-focus); outline-offset: 2px; border-radius: 4px; }
 .v3 button, .v3 input, .v3 select { font: inherit; color: inherit; }
 .v3 img { max-width: 100%; }
-.v3-skip { position: absolute; left: 8px; top: -60px; z-index: 10; background: var(--v3-gold); color: #1a1203 !important; padding: 8px 12px; border-radius: 8px; }
+.v3-skip { position: absolute; left: 8px; top: -60px; z-index: 10; background: var(--v3-gold); color: var(--v3-ink) !important; padding: 8px 12px; border-radius: 8px; }
 .v3-skip:focus { top: 8px; }
 .v3-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
@@ -134,12 +137,12 @@ body.v3 {
   min-height: 40px; padding: 0 12px;
   background: var(--v3-bg); border: 1px solid var(--v3-line); border-radius: var(--v3-radius-sm);
 }
-.v3-in:hover { border-color: #46555e; }
+.v3-in:hover { border-color: var(--v3-line-hi); }
 .v3-q { flex: 1 1 220px; min-width: 0; }
-.v3-q::placeholder { color: #8a8478; }
+.v3-q::placeholder { color: var(--v3-dim); }
 .v3-btn { cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
 .v3-btn[aria-expanded="true"] { border-color: var(--v3-gold); background: var(--v3-gold-soft); }
-.v3-btn span:not(:empty) { min-width: 18px; padding: 0 5px; border-radius: 99px; background: var(--v3-gold); color: #1a1203; font: 700 11px/18px var(--v3-font); text-align: center; }
+.v3-btn span:not(:empty) { min-width: 18px; padding: 0 5px; border-radius: 99px; background: var(--v3-gold); color: var(--v3-ink); font: 700 11px/18px var(--v3-font); text-align: center; }
 .v3-filters { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 14px; margin-top: 10px; padding: 12px; border: 1px dashed var(--v3-line); border-radius: var(--v3-radius-sm); }
 .v3-filters label { display: grid; gap: 4px; font-size: 12px; color: var(--v3-muted); }
 .v3-clear { background: none; border: 0; padding: 8px 0; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; color: var(--v3-gold); }
@@ -166,7 +169,7 @@ th.v3-num { text-align: right; }
 .v3-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--cc); margin-right: 6px; vertical-align: 1px; }
 .v3-lvl { font: 600 16px/1 var(--v3-font-display); }
 .v3-own small { color: var(--v3-muted); }
-.v3-unk { color: #8a8478; }
+.v3-unk { color: var(--v3-dim); }
 .v3-profs { display: flex; gap: 4px; flex-wrap: wrap; }
 .v3-pi { width: 22px; height: 22px; border-radius: 5px; border: 1px solid var(--v3-line); background: var(--v3-surface-2); font-size: 0; color: transparent; } /* alt text stays for screen readers if the icon fails */
 .v3-ci { font-size: 0; color: transparent; }
@@ -240,7 +243,7 @@ th.v3-num { text-align: right; }
 .v3-bar i b { display: block; height: 100%; width: var(--w); background: var(--v3-teal); }
 .v3-bar i b.max { background: var(--v3-gold); }
 .v3-bar span:last-of-type { color: var(--v3-muted); font-variant-numeric: tabular-nums; }
-.v3-cta { display: flex; align-items: center; justify-content: center; min-height: 44px; margin-top: 24px; border-radius: var(--v3-radius-sm); background: var(--v3-gold); color: #1a1203 !important; font-weight: 700; text-decoration: none; }
+.v3-cta { display: flex; align-items: center; justify-content: center; min-height: 44px; margin-top: 24px; border-radius: var(--v3-radius-sm); background: var(--v3-gold); color: var(--v3-ink) !important; font-weight: 700; text-decoration: none; }
 .v3-cta:hover { background: var(--v3-focus); }
 .v3-note { margin: 14px 0 0; font-size: 12px; color: var(--v3-muted); }
 @media (max-width: 640px) {

@@ -56,7 +56,9 @@
     const mem = members(), slugs = Object.keys(mem), el = $("#v3-metrics");
     const metric = (t, v, s, tag = "") => `<div class="v3-metric"><dt>${t}</dt><dd><b>${v}</b><small>${s}${tag ? `<span class="v3-tag">${tag}</span>` : ""}</small></dd></div>`;
     if (!slugs.length) {
+      if (!S.got.has("guild")) return; // still loading: keep the "Loading…" placeholders
       el.innerHTML = metric("Members", "—", "No roster data") + metric("Characters", "—", "No roster data") + metric("Levels gained · 7d", "—", "No snapshots");
+      el.removeAttribute("aria-busy");
       return;
     }
     // Members: players linked to at least one character in the roster. If any character is unlinked, say so.
@@ -230,7 +232,7 @@
     const sp1 = c ? specText(c.sp) : "", sp2 = c ? specText(c.sp2) : "";
     const talents = c ? `<dl class="v3-spec"><dt>Active talents</dt><dd>${sp1 ? esc(sp1) : unk("No talents spent")}</dd>${sp2 ? `<dt>Second set</dt><dd>${esc(sp2)}</dd>` : ""}</dl>` : `<p class="v3-note">${unk("Unknown")}: ${NO_PROFILE}.</p>`;
     const profs = r.profs == null ? `<p class="v3-note">${unk("Unknown")}: ${NO_PROFILE}.</p>` : r.profs.length
-      ? `<ul class="v3-bars">${r.profs.map(([n, p]) => { const w = Math.min(100, Math.round(+p.s / 300 * 100));
+      ? `<ul class="v3-bars">${r.profs.map(([n, p]) => { const w = Math.min(100, Math.round(+p.s / (+p.max || 300) * 100));
           return `<li class="v3-bar"><img class="v3-pi" src="${ICON(PROF_ICON[n] || "inv_misc_questionmark")}" alt="" width="22" height="22" loading="lazy"><span>${esc(n)}</span><span>${+p.s} / ${+p.max}</span>
             <i role="presentation"><b class="${+p.s >= +p.max ? "max" : ""}" style="--w:${w}%"></b></i></li>`; }).join("")}</ul>` : `<p class="v3-note">No professions learned.</p>`;
     const synced = +c?.at || +S.roster?.at;
@@ -247,13 +249,18 @@
     if (!members()[slug]) return;
     drSlug = slug;
     renderDrawer();
-    if (!dlg.open) { drOrigin = slug; dlg.showModal(); dlg.scrollTop = 0; }
+    if (!dlg.open) {
+      drOrigin = slug; dlg.showModal(); dlg.scrollTop = 0;
+      history.pushState({ v3dr: 1 }, ""); // the back button / iPhone back swipe closes the drawer instead of leaving the page
+    }
     else { dlg.scrollTop = 0; $("#v3-dr-title")?.focus(); } // switched to another of the owner's characters
   }
   $("#v3-dr-close").addEventListener("click", () => dlg.close());
   $("#v3-dr-body").addEventListener("click", e => { const b = e.target.closest("[data-open]"); if (b) openDrawer(b.dataset.open); });
+  addEventListener("popstate", () => { if (dlg.open) dlg.close(); });
   dlg.addEventListener("close", () => {
     drSlug = "";
+    if (history.state?.v3dr) history.back(); // closed by Esc, ✕ or a click outside: drop the entry pushed on open
     // the browser returns focus to the row that opened the drawer; if a realtime redraw replaced that row, focus its new copy
     requestAnimationFrame(() => { if (!document.activeElement || document.activeElement === document.body) $(`#v3-roster-body [data-open="${CSS.escape(drOrigin)}"]`)?.focus(); });
   });
