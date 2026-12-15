@@ -690,6 +690,14 @@ select { background: var(--cell); border: 1px solid var(--line); border-radius: 
 .gtiles div { background: var(--cell); border: 1px solid var(--line); border-radius: 6px; padding: 7px 10px; }
 .gtiles span { display: block; font-size: 12px; color: var(--muted); }
 .gtiles b { font-size: 16px; font-variant-numeric: tabular-nums; }
+.fp-row { display: grid; grid-template-columns: 22px 1fr; gap: 10px; align-items: start; padding: 8px 0; border-top: 1px solid var(--line); }
+.fp-row:first-child { border-top: 0; }
+.fp-row > b { font-variant-numeric: tabular-nums; color: var(--muted); padding-top: 1px; }
+.fp-row.lead > b { color: var(--accent); }
+.fp-row details { margin-top: 6px; font-size: 13px; }
+.fp-row summary { cursor: pointer; color: var(--muted); }
+.fp-row .cdgl { margin-top: 6px; }
+.fp-row .cdgl .gpc { cursor: default; }
 .greps { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px 20px; }
 .grep > div { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; }
 .grep small { color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -1653,6 +1661,11 @@ select, .add input, .rtools input, .rf select, .rf input { border-radius: var(--
   <section class="panel" aria-labelledby="h-dgwho" data-view="dungeons" hidden>
     <div class="panel-head"><h2 id="h-dgwho">Who went how often</h2><span class="cap">Per character</span></div>
     <div class="scroll" id="dgs-table"></div>
+  </section>
+
+  <section class="panel" aria-labelledby="h-firsts" data-view="stats" hidden>
+    <div class="panel-head"><h2 id="h-firsts">First places</h2><span class="cap">Core members: in how many game counters each one is first</span></div>
+    <div id="firsts"></div>
   </section>
 
   <section class="panel" aria-labelledby="h-fun" data-view="stats" hidden>
@@ -3943,7 +3956,7 @@ const FUN = [ // [counter name in the game data, title, what is counted]
 let statsDrawn = "";
 function renderStats() {
   const chars = astChars(), mem = guild?.members || {};
-  const key = [guild?.at, ...Object.keys(gchars).map(s => gchars[s].at), ...Object.keys(gzones).map(s => gzones[s].at)].join("|");
+  const key = [guild?.at, ...Object.keys(gchars).map(s => gchars[s].at), ...Object.keys(gzones).map(s => gzones[s].at), players.map(p => `${p.id}:${p.char}+${altsOf(p).join("+")}:${!!p.deleted}`).join()].join("|");
   if (key === statsDrawn) return; // long lists: redraw only when the data changed
   statsDrawn = key;
   const wait = got.has("guild") ? "No data yet: it appears after the next sync." : loaded && offline ? "No connection to the database." : "Loading…";
@@ -3954,6 +3967,32 @@ function renderStats() {
       <ol>${rank.slice(1, 5).map(([s, v]) => `<li><span>${esc(gName(s))}</span><span>${fmtN(v)}</span></li>`).join("")}</ol></div>` : "";
   }).join("");
   $("#fun-cards").innerHTML = cards || `<p class="empty">${wait}</p>`;
+  // first places: every counter, core members only, each by their best character (main or twink) in that counter;
+  // a shared first place counts for everyone in it
+  const fpChars = p => [p.char, ...altsOf(p)].filter((sl, i, a) => sl && a.indexOf(sl) === i && mem[sl] && Array.isArray(gchars[sl]?.ast) && gchars[sl].ast.length);
+  const core = players.filter(p => CORE.has(p.id) && !p.deleted && fpChars(p).length);
+  const vals = {}; // "category|name" -> [[player, best value, character]]
+  for (const p of core) {
+    const best = {};
+    for (const sl of fpChars(p)) for (const [cat, name, v] of gchars[sl].ast) { const k = cat + "|" + name; if (+v > 0 && !(+v <= best[k]?.[0])) best[k] = [+v, sl]; }
+    for (const [k, [v, sl]] of Object.entries(best)) (vals[k] ||= []).push([p, v, sl]);
+  }
+  const fp = new Map(core.map(p => [p, { all: [], sole: 0 }]));
+  for (const [k, list] of Object.entries(vals)) {
+    const top = Math.max(...list.map(x => x[1])), win = list.filter(x => x[1] === top);
+    for (const [p, , sl] of win) { const f = fp.get(p); f.all.push([k.slice(k.indexOf("|") + 1), win.length > 1, sl]); if (win.length === 1) f.sole++; }
+  }
+  const fpRows = [...fp].sort((a, b) => b[1].all.length - a[1].all.length || b[1].sole - a[1].sole || a[0].name.localeCompare(b[0].name));
+  const fpMax = fpRows[0]?.[1].all.length || 0, nCnt = Object.keys(vals).length;
+  let fpPlace = 0;
+  $("#firsts").innerHTML = fpRows.length ? fpRows.map(([p, f], i) => {
+    if (!i || f.all.length !== fpRows[i - 1][1].all.length || f.sole !== fpRows[i - 1][1].sole) fpPlace = i + 1;
+    const list = f.all.sort((a, b) => a[1] - b[1] || a[0].localeCompare(b[0]));
+    return `<div class="fp-row${fpPlace === 1 && f.all.length ? " lead" : ""}"><b>${fpPlace}</b><div>
+      ${cBar(`${esc(p.name)} · ${fpChars(p).map(sl => gChip(sl)).join(" ")}`, `<b>${fmtN(f.all.length)}</b>${plural(f.all.length, "first place", "first places", "first places")} · ${fmtN(f.sole)} alone`, fpMax ? f.all.length / fpMax * 100 : 0, "var(--bar)")}
+      ${list.length ? `<details><summary>Show counters</summary><div class="cdgl">${list.map(([n, sh, sl]) => `<span class="gpc" title="${esc(gName(sl))}${sh ? " · shared first place" : ""}">${esc(n)}${sh ? " =" : ""}${fpChars(p).length > 1 ? ` <small>${esc(gName(sl))}</small>` : ""}</span>`).join("")}</div></details>` : ""}</div></div>`;
+  }).join("") + `<p class="gnote">${fmtN(nCnt)} counters where at least one core member's character has a value above zero. Each member counts with their best character in each counter, main or twink. A shared first place counts for everyone in it and is marked “=”; “alone” counts the first places held by one player only.</p>`
+    : `<p class="empty">${chars.length ? "No core member has a linked character with statistics yet." : wait}</p>`;
   // quests several members have in the log right now
   const byQ = {};
   for (const [s, c] of Object.entries(gchars)) if (mem[s]) for (const n of Array.isArray(c.q?.log) ? c.q.log : []) (byQ[n] ||= new Set()).add(s);
