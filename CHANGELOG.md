@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-15 (Warcraft Logs on «Raids»)
+
+- «Raids» now shows our Warcraft Logs reports: every pull per boss (wipes with the boss's health left), and for each kill every player's DPS (HPS for healers) with the WCL parse, plus a link to the full log. The first two Barrow Deeps logs are loaded; Chillhowl is down.
+
 ## 2026-12-01 (auction watchlist and alerts)
 
 - Auction: star (☆) any item in "Items" or on its card to add it to your new "Watchlist" tab: minimum buyout, 1-hour change, market price, units listed, 7-day sparkline, and two price limits per item (alert at or below / at or above, in gold).

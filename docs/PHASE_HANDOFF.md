@@ -1,5 +1,19 @@
 # Phase handoff
 
+## 2026-12-15: Warcraft Logs on «Raids»
+
+- **Done (branch `wcl-logs`, merged to `main`):** `scripts/wcl.py` (+ `--selftest`), `.github/workflows/wcl.yml`
+  (manual run with report codes), `wcl_put` + `'wlogs'` in the `docs_history` skip list in supabase.sql, `renderLogs()` on «Raids».
+- **Live:** the user ran the SQL in the SQL Editor (the connector's write was declined twice); verified: `wcl_put` body md5 equals
+  supabase.sql, trigger skips `wlogs`, 2 reports stored (JtmKz4H38xqfGcWZ: 3 pulls; nBrNtW3JgPHZ1yVG: 9 pulls, Chillhowl kill).
+  Security advisors: only the expected "anon can execute wcl_put" (secret-guarded, like ah_publish).
+- **WCL API:** `forever.warcraftlogs.com/api/v2/client` answers 401 (key must be opted into the new rate limits on the WCL profile);
+  `www.` serves the Forever reports and rankings. Healers need `rankings(playerMetric: hps)`; default metric is DPS for everyone.
+- **Not verified:** the page in a browser (playwright-cli is not installed on this machine); `renderLogs()` was run in Node on the
+  real data and the page script passes `node --check`. GitHub secrets `WCL_CLIENT_ID` / `WCL_CLIENT_SECRET` not added yet;
+  the workflow can only be dispatched after merge to `main`.
+- **Not stored:** per-player numbers on wipes (WCL `table(dataType: DamageDone)` per fight could add them).
+
 ## NEXT SESSION — start here (written 2026-11-23)
 
 **2026-12-14, admin page** (branch `claude/practical-volta-w03pp2`; SQL tested in a rolled-back transaction (24 checks), then APPLIED LIVE 2026-12-15 with the owner's OK; advisors: nothing new; ah-poll still succeeds):

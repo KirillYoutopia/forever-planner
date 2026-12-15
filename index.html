@@ -1261,6 +1261,17 @@ select, .add input, .rtools input, .rf select, .rf input { border-radius: var(--
 #rd-ready .ok { color: var(--healer); } #rd-ready .late { color: var(--horde); }
 #rd-ready td.reps { white-space: normal; text-align: left; min-width: 180px; font-size: 12px; color: var(--muted); }
 #yday.off { display: none; }
+/* Warcraft Logs reports on «Raids» */
+.wl { background: var(--cell); border-radius: var(--radius-md); padding: 12px 14px; margin-bottom: 12px; }
+.wl-head { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; margin-bottom: 8px; }
+.wl-head .cap { color: var(--muted); font-size: 12px; }
+.wl-boss { margin-top: 10px; }
+.wl-pulls { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0; }
+.wl-pull { font-size: 12px; padding: 2px 8px; border-radius: var(--radius-sm); background: var(--line); font-variant-numeric: tabular-nums; }
+.wl-pull.kill { background: color-mix(in srgb, var(--healer) 25%, transparent); font-weight: 600; }
+.wl td:first-child, .wl th:first-child { text-align: left; }
+.wl .pc-0 { color: var(--q-poor); } .wl .pc-1 { color: var(--q-unc); } .wl .pc-2 { color: var(--q-rare); }
+.wl .pc-3 { color: var(--q-epic); } .wl .pc-4 { color: var(--q-leg); }
 .yday { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: 14px; }
 .yday li { line-height: 1.4; }
 .ah-star { border: 0; background: transparent; color: var(--muted); font-size: 15px; line-height: 1; padding: 2px 6px 2px 0; min-height: 0; cursor: pointer; vertical-align: middle; }
@@ -1646,7 +1657,7 @@ select, .add input, .rtools input, .rf select, .rf input { border-radius: var(--
   <section class="panel dgpage" id="dg-box" data-view="dungeon" aria-labelledby="dg-title" hidden></section>
 
   <section class="panel" aria-labelledby="h-raids" data-view="raids" hidden>
-    <div class="panel-head"><h2 id="h-raids">Raids</h2><span class="cap">Guild progress will appear after the opening</span></div>
+    <div class="panel-head"><h2 id="h-raids">Raids</h2><span class="cap">Progress from Warcraft Logs</span></div>
     <div class="rd-cd">
       <h3>Until raids open</h3>
       <div class="rd-num" id="rd-num"><span><b id="rd-d">--</b>days</span><span><b id="rd-h">--</b>hours</span><span><b id="rd-m">--</b>minutes</span><span><b id="rd-s">--</b>seconds</span></div>
@@ -1654,6 +1665,7 @@ select, .add input, .rtools input, .rf select, .rf input { border-radius: var(--
       <p class="cd-sub" id="rd-sub"></p>
     </div>
     <div class="dcards" id="rd-cards"></div>
+    <div id="rd-logs"></div>
     <div id="rd-ready"></div>
     <p class="gnote">Art for Onyxia's Lair and Hyjal Summit: Blizzard. Barrow Deeps, the new Forever raid: a screenshot from Wowhead's raid overview.</p>
   </section>
@@ -1895,7 +1907,7 @@ function render() {
   if (editing()) { dirty = true; return; }
   dirty = false;
   // one broken section (bad data) must not blank every section after it
-  for (const f of [renderNote, renderSize, renderComp, renderPoll, renderGrid, renderChars, renderCal, renderSheet, renderCharts, renderProfs, renderSoon, renderGuild, renderPvp, renderDgs, renderDg, renderCmp, renderStreamers, renderStats, renderRecipes, renderAh, renderRaidReady, renderYday, renderOrderBadge, notifyCheck, renderMe, renderOnline, renderDr, renderWallet, renderBets, renderFame, syncFame, renderAdmin])
+  for (const f of [renderNote, renderSize, renderComp, renderPoll, renderGrid, renderChars, renderCal, renderSheet, renderCharts, renderProfs, renderSoon, renderGuild, renderPvp, renderDgs, renderDg, renderCmp, renderStreamers, renderStats, renderRecipes, renderAh, renderRaidReady, renderLogs, renderYday, renderOrderBadge, notifyCheck, renderMe, renderOnline, renderDr, renderWallet, renderBets, renderFame, syncFame, renderAdmin])
     try { f(); } catch (e) { console.error(f.name, e); }
   $("#new-name").disabled = $("#add-btn").disabled = readOnly || offline || !auth?.admin;
   renderAuth();
@@ -3216,7 +3228,7 @@ const BCLS = { 1: "Warrior", 2: "Paladin", 3: "Hunter", 4: "Rogue", 5: "Priest",
 const BRACE = { 1: "Human", 2: "Orc", 3: "Dwarf", 4: "Night Elf", 5: "Undead", 6: "Tauren", 7: "Gnome", 8: "Troll", 95: "High Order Skyborne", 96: "Windshaper Skyborne" }; // the API names; 95 is Alliance, 96 Horde
 const G_MIN = 10, G_SLOTS = 8; // charted from level 10; eight line colours, later characters are grey
 const DOC_TITLE = document.title;
-let guild = null, glevels = [], gchars = {}, gOpen = "", gDrawn = "";
+let guild = null, glevels = [], gchars = {}, gOpen = "", gDrawn = "", wlogs = [];
 let wchars = {}; // wchars/{region}.{slug}: characters outside the guild (streamers, friends), shown like guild characters
 const dayNum = k => Date.UTC(+k.slice(0, 4), +k.slice(5, 7) - 1, +k.slice(8, 10)) / 864e5;
 const dayShort = k => `${+k.slice(8, 10)} ${MON[+k.slice(5, 7) - 1]}`;
@@ -3868,6 +3880,29 @@ function renderRaidReady() {
         <td class="reps">${reps.length ? esc(reps.join(", ")) : `<span class="z">—</span>`}</td></tr>`;
     }).join("")}</tbody></table></div>
     <p class="gnote">The forecast is an estimate: the character's pace over the last 7 days, scaled by a reference levelling time per level (Kivrus's calculator, no rested XP). Green: on track for the raid opening. The API has no Forever raid reputations yet, so every reputation from Honored up is shown.</p>`;
+}
+// Warcraft Logs reports (wlogs/{code}, written by scripts/wcl.py): pulls per boss with the boss's health left on wipes,
+// and per kill each player's DPS (HPS for healers) with WCL's parse percentile.
+function renderLogs() {
+  const box = $("#rd-logs"); if (!box) return;
+  if (!wlogs.length) { box.innerHTML = ""; return; }
+  const mmss = ms => `${Math.floor(ms / 6e4)}:${String(Math.floor(ms / 1e3) % 60).padStart(2, "0")}`;
+  const pc = v => v == null ? `<span class="z">—</span>` : `<b class="pc-${v >= 95 ? 4 : v >= 75 ? 3 : v >= 50 ? 2 : v >= 25 ? 1 : 0}">${v}</b>`;
+  const who = n => { const s = n.toLowerCase().replace(/ /g, "-"); return guild?.members?.[s] ? `<button type="button" class="glink" data-act="gchar" data-id="${esc(s)}">${esc(n)}</button>` : esc(n); };
+  const ROLE_EN = { tanks: "Tank", healers: "Healer", dps: "DPS" };
+  box.innerHTML = `<h3 class="sub">Warcraft Logs</h3>` + [...wlogs].sort((a, b) => b.start - a.start).map(r => {
+    const d = new Date(r.start), enc = [...new Set(r.fights.map(f => f.enc))], kills = new Set(r.fights.filter(f => f.kill).map(f => f.enc));
+    return `<div class="wl"><div class="wl-head"><b>${esc(r.zone || r.title)}</b><span class="cap">${d.getDate()} ${MON[d.getMonth()]}, ${d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })} · ${mmss(r.end - r.start).replace(/:\d+$/, "")} min · ${kills.size} / ${r.bosses?.length || enc.length} bosses${r.owner ? ` · logged by ${esc(r.owner)}` : ""}</span>
+      <a class="cap" href="https://forever.warcraftlogs.com/reports/${encodeURIComponent(r.code)}" target="_blank" rel="noopener">Open on Warcraft Logs ↗</a></div>${
+      enc.map(e => {
+        const fs = r.fights.filter(f => f.enc === e), k = fs.find(f => f.kill);
+        return `<div class="wl-boss"><b>${esc(fs[0].name)}</b> <span class="cap">${fs.length} ${plural(fs.length, "pull", "pulls")}${k ? "" : `, best ${Math.min(...fs.map(f => f.pct)).toFixed(1)}% left`}</span>
+          <div class="wl-pulls">${fs.map(f => f.kill ? `<span class="wl-pull kill">Kill ${mmss(f.d)}</span>` : `<span class="wl-pull" title="Wipe after ${mmss(f.d)}">${f.pct.toFixed(1)}%</span>`).join("")}</div>${
+          k?.p?.length ? `<div class="scroll"><table class="ptab"><thead><tr><th>Player</th><th>Spec</th><th>Role</th><th>DPS / HPS</th><th>Parse</th></tr></thead><tbody>${
+            k.p.map(([n, cls, spec, role, amt, pct]) => { const c = CLASSES.find(x => x.id === cls);
+              return `<tr><td>${c ? cdot(c) : ""}${who(n)}</td><td>${esc(spec)}</td><td>${ROLE_EN[role] || esc(role)}</td><td class="hk">${fmtN(Math.round(amt))}</td><td>${pc(pct)}</td></tr>`; }).join("")}</tbody></table></div>` : ""}</div>`;
+      }).join("")}</div>`;
+  }).join("") + `<p class="gnote">From Warcraft Logs (personal logs for now). Wipes show the boss's health left. Parse: WCL's percentile for the spec on that boss, by DPS, and by HPS for healers. Updated when a log is loaded.</p>`;
 }
 // Yesterday on the home page: the difference between the last two finished days of glevels (end-of-day values, Paris time).
 function renderYday() {
@@ -5630,6 +5665,7 @@ async function boot() {
   db.collection("gchars").onSnapshot(snap => { gchars = Object.fromEntries(snap.docs.map(d => [d.id, d.data()])); renderLater(); }, () => {});
   db.doc("gtalents/forever").onSnapshot(sn => { gtal = sn.exists ? sn.data() : null; renderLater(); }, () => {});
   db.collection("wchars").onSnapshot(snap => { wchars = Object.fromEntries(snap.docs.map(d => [d.id, d.data()])); renderLater(); }, () => {});
+  db.collection("wlogs").onSnapshot(snap => { wlogs = snap.docs.map(d => d.data()); renderLater(); }, () => {});
   db.collection("glevels").onSnapshot(snap => { glevels = snap.docs.map(d => ({ id: d.id, ...d.data() })); renderLater(); }, () => {});
   db.doc("meta/settings").onSnapshot(s => {
     settings = { size: s.exists && s.data().size === 10 ? 10 : 5 };
