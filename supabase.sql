@@ -326,7 +326,7 @@ begin
 end $$;
 drop trigger if exists docs_history on public.docs;
 create trigger docs_history before update or delete on public.docs
-  for each row when (old.coll not in ('guild', 'glevels', 'gchars', 'grecipes', 'gcat', 'gzones', 'news', 'wchars', 'gtalents'))  -- synced rows (Blizzard, Wowhead): nothing to undo there
+  for each row when (old.coll not in ('guild', 'glevels', 'gchars', 'grecipes', 'gcat', 'gzones', 'news', 'wchars', 'gtalents', 'wlogs'))  -- synced rows (Blizzard, Wowhead): nothing to undo there
   execute function public.docs_keep_history();
 
 -- Live sync
@@ -1925,3 +1925,21 @@ begin
 end $$;
 revoke execute on function public.ah_watchdog() from public, anon, authenticated;
 select cron.schedule('ah-watchdog', '50 * * * *', 'select public.ah_watchdog()');
+
+-- 2026-12-15: Warcraft Logs reports for «Raids» (personal logs; the guild has no WCL page yet). scripts/wcl.py reads a
+-- report from WCL's API and stores a small summary (fights, wipe %, per kill DPS/HPS and parse) as docs wlogs/{code}.
+-- Read-only for the page (not in patch_doc's allow-list); written only here, guarded by the same secret as the auction job.
+create or replace function public.wcl_put(p_secret text, p_code text, p_data jsonb)
+returns void language plpgsql security definer set search_path = public as $$
+declare sec text;
+begin
+  select v into sec from bnet_config where k = 'ah_secret';
+  if coalesce(sec, '') = '' or length(sec) < 24 or p_secret is distinct from sec then raise exception 'denied'; end if;
+  if p_code !~ '^[A-Za-z0-9]{8,32}$' or jsonb_typeof(p_data) <> 'object' or jsonb_typeof(p_data->'fights') <> 'array'
+     or pg_column_size(p_data) > 200000 then raise exception 'bad data'; end if;
+  insert into docs (coll, id, data) values ('wlogs', p_code, p_data)
+  on conflict (coll, id) do update set data = excluded.data, updated_at = now()
+  where docs.data - 'at' is distinct from excluded.data - 'at';  -- unchanged report: no write, no realtime event
+end $$;
+revoke execute on function public.wcl_put(text, text, jsonb) from public;
+grant execute on function public.wcl_put(text, text, jsonb) to anon, authenticated;
