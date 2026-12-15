@@ -1,0 +1,26 @@
+# Warcraft Logs reports for «Raids» (scripts/wcl.py). Run by hand: Actions → Warcraft Logs → Run workflow, with report
+# codes or links; empty = refresh every stored report. Secrets: WCL_CLIENT_ID, WCL_CLIENT_SECRET, AH_SECRET.
+name: Warcraft Logs
+on:
+  workflow_dispatch:
+    inputs:
+      codes:
+        description: 'Report codes or links, separated by spaces (empty = refresh the stored ones)'
+        required: false
+permissions:
+  contents: read
+concurrency:
+  group: wcl
+  cancel-in-progress: false
+jobs:
+  load:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 scripts/wcl.py $CODES
+        env:
+          CODES: ${{ inputs.codes }}
+          WCL_CLIENT_ID: ${{ secrets.WCL_CLIENT_ID }}
+          WCL_CLIENT_SECRET: ${{ secrets.WCL_CLIENT_SECRET }}
+          AH_SECRET: ${{ secrets.AH_SECRET }}
