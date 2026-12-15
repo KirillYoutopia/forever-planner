@@ -2,7 +2,7 @@
 
 ## NEXT SESSION — start here (written 2026-11-23)
 
-**2026-12-14, admin page** (branch `claude/practical-volta-w03pp2`; SQL tested in a rolled-back transaction on the live database, 24 checks passed; NOT applied live yet, waiting for the owner's OK):
+**2026-12-14, admin page** (branch `claude/practical-volta-w03pp2`; SQL tested in a rolled-back transaction (24 checks), then APPLIED LIVE 2026-12-15 with the owner's OK; advisors: nothing new; ah-poll still succeeds):
 - `#admin` for admins: data health, run now, jobs (pause/resume), recent runs (pg_cron + GitHub), edits with undo, accounts. Spec `docs/superpowers/specs/2026-12-14-admin-page-design.md`, plan `docs/superpowers/plans/2026-12-14-admin-page.md`.
 - Owner's decision: no keys or secrets on the page, not even "set / not set"; keys stay with Claude.
 
