@@ -187,15 +187,22 @@ body {
 .side button:hover:not(:disabled) { background: var(--panel-2); }
 .side button[aria-pressed="true"] { background: var(--panel-2); color: var(--accent); font-weight: 700; box-shadow: inset 3px 0 0 var(--accent); }
 .side .soon { font-size: 10px; letter-spacing: .06em; text-transform: uppercase; border: 1px solid var(--line); border-radius: 10px; padding: 0 6px; }
-.side .theme { margin: auto 0 0; padding: 0; display: flex; }
-.side .theme button { flex: 1; justify-content: center; min-height: 32px; padding: 4px 6px; border-radius: 0; font-size: 12px; font-weight: 600; color: var(--muted); }
-.side .theme button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); box-shadow: none; }
+/* theme: one round button that cycles Auto → Dark → Light (sidebar top, phone header) */
+.side-brand { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.thm { flex: none; width: 32px; height: 32px; min-height: 0; padding: 0; justify-content: center; border: 0; border-radius: 50%; background: var(--cell); color: var(--muted); font-size: 16px; line-height: 1; }
+.side .thm { display: grid; place-items: center; min-height: 0; padding: 0; border-radius: 50%; background: var(--cell); }
+.thm:hover { color: var(--fg); }
+/* page tabs for pages that share one menu item (Guild, Tavern, Plans) */
+.vtabs { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid var(--line); margin-bottom: -4px; }
+.vtabs button { flex: none; border: 0; background: transparent; color: var(--muted); font-weight: 600; padding: 8px 14px; min-height: 40px; border-bottom: 2px solid transparent; margin-bottom: -1px; border-radius: 0; }
+.vtabs button:hover { color: var(--fg); }
+.vtabs button[aria-pressed="true"] { color: var(--fg); border-bottom-color: var(--accent); }
+.vtabs .old { margin-left: auto; font-weight: 500; font-size: 13px; }
+/* phones: a bottom tab bar with the four main pages and More (the sidebar becomes the More sheet) */
+.tabbar { display: none; }
 .mbar { display: none; }
 .nbadge { min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; background: var(--accent); color: var(--accent-ink); font-size: 12px; font-weight: 700; line-height: 20px; text-align: center; font-variant-numeric: tabular-nums; }
 .nbadge[hidden] { display: none; }
-.burger { position: relative; }
-.burger .nbadge { position: absolute; top: -6px; right: -6px; min-width: 18px; height: 18px; padding: 0 4px; font-size: 11px; line-height: 18px; }
-.burger { width: 40px; height: 40px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); font-size: 18px; }
 .brand { font: 400 20px var(--font-display); }
 @media (min-width: 900px) {
   :root { --sw: 232px; }
@@ -205,8 +212,23 @@ body {
 @media (max-width: 899px) {
   .mbar { display: flex; align-items: center; gap: 12px; position: sticky; top: 0; z-index: 15; margin: -28px -16px 16px; padding: 8px 16px;
     background: var(--bg); border-bottom: 1px solid var(--line); }
-  .side { width: min(280px, 85vw); transform: translateX(-100%); visibility: hidden; transition: transform .2s, visibility .2s; }
+  body { padding-bottom: calc(80px + env(safe-area-inset-bottom, 0px)); }
+  .mbar { justify-content: space-between; }
+  .tabbar { display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 22; background: var(--material); -webkit-backdrop-filter: blur(30px) saturate(180%); backdrop-filter: blur(30px) saturate(180%);
+    box-shadow: 0 -1px 0 color-mix(in srgb, var(--line) 60%, transparent); padding: 0 max(4px, env(safe-area-inset-right, 0px)) env(safe-area-inset-bottom, 0px) max(4px, env(safe-area-inset-left, 0px)); }
+  .tabbar button { position: relative; flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; min-height: 58px; padding: 6px 2px; border: 0; background: transparent; color: var(--muted); font-size: 11px; font-weight: 600; }
+  .tabbar i { font-style: normal; font-size: 20px; line-height: 1.1; }
+  .tabbar [aria-pressed="true"], .tabbar [aria-expanded="true"] { color: var(--accent); }
+  .tabbar .nbadge { position: absolute; top: 4px; left: calc(50% + 6px); min-width: 18px; height: 18px; padding: 0 4px; font-size: 11px; line-height: 18px; }
+  /* the sidebar as a sheet above the tab bar, two columns, without the pages the bar already has */
+  .side { inset: auto 0 calc(58px + env(safe-area-inset-bottom, 0px)) 0; width: auto; max-height: calc(100% - 120px); display: grid; grid-template-columns: 1fr 1fr; gap: 6px; align-content: start;
+    padding: 16px 12px; border-radius: var(--radius-lg) var(--radius-lg) 0 0; box-shadow: 0 -1px 0 var(--line), var(--shadow-2);
+    transform: translateY(calc(100% + 80px)); visibility: hidden; transition: transform .2s, visibility .2s; }
   .side.open { transform: none; visibility: visible; transition: transform .2s, visibility 0s; } /* visible at once, so focus can move in */
+  .side .side-brand, .side .tb, .side .ng { display: none; }
+  .side .side-cd { grid-column: 1 / -1; }
+  .side .side-cd { margin: 0; }
+
   .side-bd { position: fixed; inset: 0; z-index: 19; background: color-mix(in srgb, var(--bg) 70%, transparent); }
 }
 
@@ -1173,9 +1195,6 @@ small, .gnote { font-size: 12px; line-height: 1.4; letter-spacing: .005em; }
 .seg { border: 0; border-radius: 999px; padding: 3px; background: var(--track); gap: 2px; }
 .seg button { border-radius: 999px; min-height: 32px; padding: 6px 14px; font-weight: 500; color: var(--fg); }
 .seg button[aria-pressed="true"] { background: var(--panel); color: var(--fg); font-weight: 600; box-shadow: 0 1px 3px rgb(0 0 0 / .18); }
-.side .theme { background: var(--track); border-radius: 999px; padding: 3px; }
-.side .theme button { border-radius: 999px; }
-.side .theme button[aria-pressed="true"] { background: var(--panel); color: var(--fg); }
 
 /* chips: capsules, the chosen one inverted */
 .chip, .fchip, .rchips button, .gpc { border: 0; border-radius: 999px; background: var(--cell); padding: 5px 12px; font-size: 13px; }
@@ -1189,15 +1208,14 @@ small, .gnote { font-size: 12px; line-height: 1.4; letter-spacing: .005em; }
 
 /* sidebar: a material layer, the current page in gold */
 .side { background: var(--material); -webkit-backdrop-filter: blur(30px) saturate(180%); backdrop-filter: blur(30px) saturate(180%);
-  border-right: 0; box-shadow: inset -1px 0 0 color-mix(in srgb, var(--line) 60%, transparent); padding: 24px 12px 72px; }
-.side button { border-radius: var(--radius-sm); min-height: 34px; font-weight: 500; }
+  border-right: 0; box-shadow: inset -1px 0 0 color-mix(in srgb, var(--line) 60%, transparent); padding: 18px 12px 72px; }
+.side button { border-radius: var(--radius-sm); min-height: 32px; padding-block: 5px; font-weight: 500; }
 .side button[aria-pressed="true"] { background: var(--panel-2); color: var(--accent); font-weight: 600; box-shadow: none; }
-.side .ng { margin: 18px 10px 4px; }
+.side .ng { margin: 12px 10px 2px; }
 .side .soon { border: 0; background: var(--track); text-transform: none; letter-spacing: 0; }
 .side-cd { border: 0; border-radius: var(--radius-md); background: var(--cell); padding: 10px 12px; }
 .side-brand b { font: 700 20px/1.2 var(--font-display); letter-spacing: -.02em; }
 .mbar { border-bottom: 0; box-shadow: 0 1px 0 color-mix(in srgb, var(--line) 50%, transparent); }
-.burger { border: 0; border-radius: var(--radius-sm); background: var(--cell); }
 
 /* tables: hairlines between rows only */
 .ptab, .rtab { font-variant-numeric: tabular-nums; font-size: 13px; }
@@ -1305,24 +1323,29 @@ select, .add input, .rtools input, .rf select, .rf input { border-radius: var(--
 .ah-raw { margin-bottom: 12px; }
 .ah-tab td small { display: block; font-size: 11px; color: var(--muted); }
 @media (max-width: 599px) { .ah-trend li { flex-wrap: wrap; row-gap: 2px; } .ah-trend .ah-tv { margin-left: 30px; } .ah-tab th, .ah-tab td { padding: 7px 6px; } .ah-n img, .ah-n i { width: 20px; height: 20px; } .ah-re { margin-left: 0; } .ah-craft tbody th { min-width: 220px; } }
+/* phones, after the rules above: the More sheet's spacing, and fixed things lifted over the tab bar */
+@media (max-width: 899px) {
+  .side { padding: 16px 12px; }
+  .side button { background: var(--panel-2); min-height: 44px; }
+  .foot.out { bottom: calc(66px + env(safe-area-inset-bottom, 0px)); }
+  .toast { bottom: calc(76px + env(safe-area-inset-bottom, 0px)); }
+}
 </style>
 
 </head>
 <body>
 <header class="mbar">
-  <button type="button" class="burger" data-act="menu" aria-controls="side" aria-expanded="false" aria-label="Menu">☰<span class="nbadge dot" id="nb-menu" hidden></span></button>
   <span class="brand">Kute Expats</span>
+  <button type="button" class="thm" data-act="themecycle" aria-label="Theme: Auto" title="Theme: Auto"></button>
 </header>
 <div class="side-bd" data-act="menu" hidden></div>
 <nav class="side" id="side" aria-label="Sections">
-  <div class="side-brand"><div class="eyebrow">WoW Forever guild</div><b>Kute Expats</b></div>
-  <a class="side-cd" href="#soon" title="Countdown and roadmap"><span>Raids in</span><b id="scd-r">--</b><span>Hardcore in</span><b id="scd-h">--</b></a>
-  <div class="ng">Guild</div>
-  <button type="button" data-act="nav" data-nav="home" aria-pressed="true">Overview</button>
-  <button type="button" data-act="nav" data-nav="guild" aria-pressed="false">Day by day</button>
+  <div class="side-brand"><div><div class="eyebrow">WoW Forever guild</div><b>Kute Expats</b></div><button type="button" class="thm" data-act="themecycle" aria-label="Theme: Auto" title="Theme: Auto"></button></div>
+  <a class="side-cd" href="#soon" title="Countdown and roadmap"><span class="scd-r">Raids in</span><b class="scd-r" id="scd-r">--</b><span>Hardcore in</span><b id="scd-h">--</b></a>
+  <button type="button" class="tb" data-act="nav" data-nav="home" aria-pressed="true">Guild</button>
   <button type="button" data-act="nav" data-nav="fame" aria-pressed="false">Hall of Fame</button>
   <div class="ng">Players</div>
-  <button type="button" data-act="nav" data-nav="char" aria-pressed="false">Characters</button>
+  <button type="button" class="tb" data-act="nav" data-nav="char" aria-pressed="false">Characters</button>
   <button type="button" data-act="nav" data-nav="streamers" aria-pressed="false">Streamers and friends</button>
   <div class="ng">Activities</div>
   <button type="button" data-act="nav" data-nav="dungeons" aria-pressed="false">Dungeons</button>
@@ -1332,23 +1355,23 @@ select, .add input, .rtools input, .rf select, .rf input { border-radius: var(--
   <button type="button" data-act="nav" data-nav="stats" aria-pressed="false">Statistics</button>
   <div class="ng">Game</div>
   <button type="button" data-act="nav" data-nav="news" aria-pressed="false">News</button>
-  <button type="button" data-act="nav" data-nav="ah" aria-pressed="false">Auction</button>
-  <div class="ng">Tavern</div>
-  <button type="button" data-act="nav" data-nav="tavern" aria-pressed="false">Duels and wallet</button>
-  <button type="button" data-act="nav" data-nav="bets" aria-pressed="false">Bets</button>
-  <div class="ng">Plans</div>
-  <button type="button" data-act="nav" data-nav="calendar" aria-pressed="false">Session calendar</button>
-  <button type="button" data-act="nav" data-nav="soon" aria-pressed="false">Coming up</button>
-  <button type="button" data-act="nav" data-nav="plan" aria-pressed="false">Planning (old)</button>
+  <button type="button" class="tb" data-act="nav" data-nav="ah" aria-pressed="false">Auction</button>
+  <button type="button" class="tb" data-act="nav" data-nav="tavern" aria-pressed="false">Tavern</button>
+  <button type="button" data-act="nav" data-nav="calendar" aria-pressed="false">Plans</button>
   <button type="button" data-act="nav" data-nav="admin" aria-pressed="false" id="nav-admin" hidden>Admin</button>
-  <div class="seg theme" role="group" aria-label="Theme">
-    <button type="button" data-act="theme" data-t="" aria-pressed="true">Auto</button>
-    <button type="button" data-act="theme" data-t="dark" aria-pressed="false">Dark</button>
-    <button type="button" data-act="theme" data-t="light" aria-pressed="false">Light</button>
-  </div>
+</nav>
+<nav class="tabbar" aria-label="Main sections">
+  <button type="button" data-act="nav" data-nav="home" aria-pressed="true"><i aria-hidden="true">⌂</i>Guild</button>
+  <button type="button" data-act="nav" data-nav="char" aria-pressed="false"><i aria-hidden="true">☺</i>Characters</button>
+  <button type="button" data-act="nav" data-nav="ah" aria-pressed="false"><i aria-hidden="true">⚖</i>Auction</button>
+  <button type="button" data-act="nav" data-nav="tavern" aria-pressed="false"><i aria-hidden="true">⚔</i>Tavern</button>
+  <button type="button" id="more" data-act="menu" aria-controls="side" aria-expanded="false"><i aria-hidden="true">⋯</i>More<span class="nbadge dot" id="nb-menu" hidden></span></button>
 </nav>
 <div class="wrap">
 
+  <nav class="vtabs" data-view="home guild" aria-label="Guild pages"><button type="button" data-act="nav" data-nav="home">Now</button><button type="button" data-act="nav" data-nav="guild">By day</button></nav>
+  <nav class="vtabs" data-view="tavern bets" aria-label="Tavern pages"><button type="button" data-act="nav" data-nav="tavern">Duels and wallet</button><button type="button" data-act="nav" data-nav="bets">Bets</button></nav>
+  <nav class="vtabs" data-view="calendar soon plan" aria-label="Plans pages"><button type="button" data-act="nav" data-nav="calendar">Session calendar</button><button type="button" data-act="nav" data-nav="soon">Coming up</button><button type="button" class="old" data-act="nav" data-nav="plan">Old planning</button></nav>
   <div id="note"></div>
 
   <section class="panel" aria-labelledby="h-news" data-view="news" hidden>
@@ -2954,7 +2977,7 @@ document.addEventListener("click", e => {
   else if (act === "ovclr") { ovF = { cls: "", race: "", lvl: "", act: "", sex: "", role: "" }; renderGuild(); }
   else if (act === "ovf") { ovAll = b.dataset.v === "true"; renderGuild(); }
   else if (act === "menu") menu(!$("#side").classList.contains("open"));
-  else if (act === "theme") setTheme(b.dataset.t);
+  else if (act === "themecycle") { const t = document.documentElement.dataset.theme || ""; setTheme({ "": "dark", dark: "light", light: "" }[t]); }
   else if (act === "zoom") { $("#lb img").src = b.dataset.src || "roadmap.webp"; $("#lb").classList.toggle("char", !!b.dataset.src); $("#lb").hidden = false; if (b.dataset.slug) show3d(b.dataset.slug); }
   else if (act === "unzoom") { $("#lb").hidden = true; close3d(); }
   else if (act === "calmore") { calWeeks = Math.min(12, calWeeks + 4); render(); }
@@ -4121,7 +4144,7 @@ function renderOrderBadge() {
   const t = n ? `${n} ${plural(n, "order is", "orders are", "orders are")} waiting for you` : "";
   for (const el of [$("#nb-recipes"), $("#nb-menu")]) { el.hidden = !n; el.textContent = n || ""; el.title = t; }
   $("#nb-recipes").setAttribute("aria-label", t);
-  $(".burger").setAttribute("aria-label", n ? `Menu, ${t}` : "Menu");
+  $("#more").setAttribute("aria-label", n ? `More, ${t}` : "More");
 }
 $("#rq").addEventListener("input", renderRecipes);
 for (const ev of ["input", "change"]) $("#rfilt").addEventListener(ev, renderRecipes);
@@ -5433,10 +5456,14 @@ function wantLazy() { // big collections, fetched when a page that uses them ope
   if (view === "char" || view === "cmp") dbRef?.want?.("gtalents");
   if (["char", "cmp", "streamers"].includes(view)) dbRef?.want?.("wchars");
 }
+// pages without their own menu item, by the item that holds them (merged pages are tabs: .vtabs)
+const NAV_TOP = { dungeon: "dungeons", cmp: "char", guild: "home", bets: "tavern", soon: "calendar", plan: "calendar" };
 function applyView() {
   wantLazy();
   document.querySelectorAll("[data-view]").forEach(el => { el.hidden = !el.dataset.view.split(" ").includes(view); });
-  document.querySelectorAll(".side [data-nav]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.nav === ({ dungeon: "dungeons", cmp: "char" }[view] || view))));
+  const top = NAV_TOP[view] || view; // the menu item that holds this page
+  document.querySelectorAll(".side [data-nav], .tabbar [data-nav]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.nav === top)));
+  document.querySelectorAll(".vtabs [data-nav]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.nav === view)));
   if (view === "char") { renderGSheet(); scrollTo(0, 0); }
   if (view !== "dungeon" && view !== "cmp") document.title = DOC_TITLE;
   if (view === "dungeon") { renderDg(); scrollTo(0, 0); }
@@ -5447,20 +5474,25 @@ function applyView() {
   if (view === "ah") { ahItemDrawn = ahDrawn = ""; renderAh(); } // the chart is sized from its container
   if (view === "admin") { adm.loaded = false; renderAdmin(); } // fresh numbers each time the page opens
 }
-function menu(on) { // phone drawer; on wide screens the sidebar is always shown and this only resets state
+function menu(on) { // phone "More" sheet; on wide screens the sidebar is always shown and this only resets state
   const was = $("#side").classList.contains("open");
   $("#side").classList.toggle("open", on);
   $(".side-bd").hidden = !on;
-  $(".burger").setAttribute("aria-expanded", String(on));
+  $("#more").setAttribute("aria-expanded", String(on));
   $(".wrap").inert = on;
-  if (on && !was) $("#side [aria-pressed=true]")?.focus();
-  else if (!on && was) $(".burger").focus();
+  if (on && !was) [...$("#side").querySelectorAll("button")].find(x => x.offsetParent)?.focus();
+  else if (!on && was) $("#more").focus();
 }
+const THEME_ICON = { // currentColor line icons: half disc (follows the system), moon, sun
+  auto: `<svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><circle cx="10" cy="10" r="7" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M10 3a7 7 0 0 1 0 14z" fill="currentColor"/></svg>`,
+  dark: `<svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M15.5 12.6A6.5 6.5 0 0 1 7.4 4.5a6.5 6.5 0 1 0 8.1 8.1z" fill="currentColor"/></svg>`,
+  light: `<svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><circle cx="10" cy="10" r="3.6" fill="currentColor"/><path d="M10 1.5v2.5M10 16v2.5M1.5 10H4M16 10h2.5M4 4l1.8 1.8M14.2 14.2 16 16M4 16l1.8-1.8M14.2 5.8 16 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>` };
 // Theme: "" follows the system, "dark"/"light" force one; remembered per browser.
 function setTheme(t) {
   if (t) document.documentElement.dataset.theme = t; else delete document.documentElement.dataset.theme;
   try { t ? localStorage.setItem("wf-theme", t) : localStorage.removeItem("wf-theme"); } catch {}
-  document.querySelectorAll("[data-act=theme]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.t === (t || ""))));
+  const lbl = "Theme: " + ({ dark: "Dark", light: "Light" }[t] || "Auto");
+  document.querySelectorAll("[data-act=themecycle]").forEach(b => { b.setAttribute("aria-label", lbl); b.title = lbl; b.innerHTML = THEME_ICON[t || "auto"]; });
 }
 setTheme(document.documentElement.dataset.theme || "");
 const VIEWS = ["home", "char", "streamers", "ah", "news", "calendar", "soon", "guild", "recipes", "pvp", "dungeons", "raids", "stats", "tavern", "bets", "fame", "plan", "admin"];
@@ -5497,6 +5529,7 @@ function tick() {
   if (left > 0) { const s = Math.floor(left / 1000);
     $("#rd-d").textContent = Math.floor(s / 86400); $("#rd-h").textContent = pad2(Math.floor(s % 86400 / 3600));
     $("#rd-m").textContent = pad2(Math.floor(s % 3600 / 60)); $("#rd-s").textContent = pad2(s % 60); }
+  document.querySelectorAll(".scd-r").forEach(x => { x.hidden = left <= 0; }); // raids open: only the Hardcore row stays
   $("#scd-r").textContent = left > 0 ? `${Math.floor(left / 864e5)}d ${pad2(Math.floor(left % 864e5 / 36e5))}:${pad2(Math.floor(left % 36e5 / 6e4))}:${pad2(Math.floor(left % 6e4 / 1e3))}` : "open";
   const hc = HC_AT - Date.now();
   if (hc > 0) {
