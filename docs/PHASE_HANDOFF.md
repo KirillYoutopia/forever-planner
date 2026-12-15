@@ -82,8 +82,7 @@ access was much slower (36 s); it needs a precomputed narrow store (e.g. per ite
 
 **Open, in the user's order:**
 1. (done: English UI, see above)
-2. Menu: proposal 17 → 13 items (merge Обзор+По дням, Дуэли+Ставки, Календарь+Скоро; «Карточка игрока» → «Персонажи»; drop
-   «Планирование (старое)»). The user said «пока отложи».
+2. (done: menu option C, see CLAUDE.md "Menu"; 17 → 12 items, tabs for merged pages, phone tab bar)
 3. Auction «new / gone» estimate looks wrong: one hour had 856k new and 857k gone units (27% of all units). Likely commodity
    lots get new ids each hour, so `flow()` in scripts/ah.py counts relisted units as gone. The item list's «Ушло 24 ч» /
    «Уходит» columns use the same data. Investigate before showing «Ушло за час» again.
