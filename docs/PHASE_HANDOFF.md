@@ -2,6 +2,16 @@
 
 ## NEXT SESSION — start here (written 2026-11-23)
 
+**2026-12-14, admin page** (branch `claude/practical-volta-w03pp2`; SQL tested in a rolled-back transaction (24 checks), then APPLIED LIVE 2026-12-15 with the owner's OK; advisors: nothing new; ah-poll still succeeds):
+- `#admin` for admins: data health, run now, jobs (pause/resume), recent runs (pg_cron + GitHub), edits with undo, accounts. Spec `docs/superpowers/specs/2026-12-14-admin-page-design.md`, plan `docs/superpowers/plans/2026-12-14-admin-page.md`.
+- Owner's decision: no keys or secrets on the page, not even "set / not set"; keys stay with Claude.
+
+**2026-12-14, auction delay** (SQL APPLIED LIVE with the user's OK; advisors: nothing new):
+- `ah_poll()` (pg_cron `ah-poll`, every 5 min) replaces `ah_watchdog()` (job `ah-watchdog` removed). It asks Blizzard's commodities endpoint with If-Modified-Since = our newest `ah_hour.at`; 304 = nothing new, 200 = dispatch ah.yml (8-minute cooldown in `bnet_config` `gh_started:ah.yml`). It also dispatches dims.yml when `dim_item` is over 26 h old (at most every 6 h).
+- Before: data were up to ~45 min behind Blizzard (Blizzard publishes at :03-:06, we read at :35/:50). Now ~3-6 min plus the job's run time. First run: 22:04 snapshot published at ~22:46.
+- ah.yml's `schedule` was removed: GitHub ran it 2 times out of the last 30 (the other 28 came from the watchdog). dims.yml keeps its daily schedule (runs, but 9-16 h late); ah_poll is its backup.
+- NOT changed, on the user's explicit wish: the sales / "gone" estimate formula (BBB-style split is only an idea).
+
 **2026-12-14, later** (merged in PR #54; SQL APPLIED LIVE with the user's OK: ah_hist_c built 7720 + 7186 items, job ah-hist, ah-spark/ah_spark_c dropped; ah_item + ah_spark as anon 285 ms together; advisors: nothing new):
 - `ah_hist_c` replaces `ah_spark_c`: whole values per point, read by `ah_spark` and `ah_item`. Rolled-back live test:
   `ah_item` 32 ms (was ~870 ms; 747 of it the hourly part), output identical for 4 items; `ah_spark` 200 items 141 ms;

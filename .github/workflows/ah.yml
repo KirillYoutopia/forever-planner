@@ -1,11 +1,11 @@
 # Hourly auction prices for the "Аукцион" page: scripts/ah.py fetches Blizzard's snapshot and sends per-item
-# aggregates to Supabase (ah_publish in supabase.sql). Blizzard refreshes the snapshot around :23, so this runs at :35.
+# aggregates to Supabase (ah_publish in supabase.sql).
+# No schedule here (since 2026-12-14): GitHub ran it only 2 times out of 30. The pg_cron job 'ah-poll' (ah_poll() in
+# supabase.sql) asks Blizzard every 5 minutes whether a new snapshot is out and starts this workflow when it is, so the
+# page is ~3-6 minutes behind Blizzard. Run it by hand from the Actions tab if needed (an unchanged snapshot is skipped).
 # Secrets (Settings → Secrets and variables → Actions): BLIZZARD_CLIENT_ID, BLIZZARD_CLIENT_SECRET, AH_SECRET.
-# Scheduled runs only happen on the default branch; GitHub pauses them after 60 days without repository activity.
 name: Auction prices
 on:
-  schedule:
-    - cron: '35 * * * *'
   workflow_dispatch:
 permissions:
   contents: read

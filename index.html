@@ -905,6 +905,21 @@ select { background: var(--cell); border: 1px solid var(--line); border-radius: 
 .adm-row .cap { display: block; font-size: 12px; }
 .adm-btns { display: flex; gap: 6px; flex-wrap: wrap; }
 .adm-btns .ob { min-height: 34px; padding: 5px 10px; font-size: 12px; }
+/* admin page */
+.adm-page { display: contents; }
+.adm-t table { width: 100%; }
+.adm-t th, .adm-t td { text-align: left; }
+.adm-t .ob { min-height: 30px; padding: 3px 10px; font-size: 12px; }
+.adm-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 8px; background: var(--healer); }
+.adm-dot.amber { background: var(--gold); }
+.adm-dot.red { background: var(--horde); }
+.adm-red { color: var(--horde); }
+.adm-bad td { background: color-mix(in srgb, var(--horde) 10%, transparent); }
+.adm-sub { display: block; font-size: 12px; white-space: normal; }
+.adm-msg { text-align: left !important; white-space: normal !important; min-width: 22ch; max-width: 60ch; color: var(--muted); word-break: break-word; }
+.adm-run { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.adm-run .cap { flex: 1 1 24ch; }
+.adm-bar { display: flex; align-items: center; gap: 12px; margin-top: 12px; }
 .vs { color: var(--muted); font-weight: 700; font-size: 12px; text-transform: uppercase; align-self: center; }
 .dr-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; }
 .dr-card { background: var(--panel-2); border: 1px solid var(--line); border-radius: 10px; padding: 14px; text-align: center; display: flex; flex-direction: column; gap: 8px; align-items: center; }
@@ -1325,6 +1340,7 @@ select, .add input, .rtools input, .rf select, .rf input { border-radius: var(--
   <button type="button" data-act="nav" data-nav="calendar" aria-pressed="false">Session calendar</button>
   <button type="button" data-act="nav" data-nav="soon" aria-pressed="false">Coming up</button>
   <button type="button" data-act="nav" data-nav="plan" aria-pressed="false">Planning (old)</button>
+  <button type="button" data-act="nav" data-nav="admin" aria-pressed="false" id="nav-admin" hidden>Admin</button>
   <div class="seg theme" role="group" aria-label="Theme">
     <button type="button" data-act="theme" data-t="" aria-pressed="true">Auto</button>
     <button type="button" data-act="theme" data-t="dark" aria-pressed="false">Dark</button>
@@ -1722,6 +1738,8 @@ select, .add input, .rtools input, .rf select, .rf input { border-radius: var(--
     <div class="panel-head"><h2 id="h-prof">Professions</h2><span class="cap">No more than two main professions per player</span></div>
     <div class="scroll" id="profs"></div>
   </section>
+
+  <div class="adm-page" id="adm" data-view="admin" hidden></div>
 </div>
 <footer class="foot" id="auth-foot"></footer>
 <div class="lb" id="lb" data-act="unzoom" hidden><button type="button" class="lb-x" data-act="unzoom" aria-label="Close">✕</button><img alt="World of Warcraft Forever roadmap 2026–2027, full size"></div>
@@ -1841,7 +1859,7 @@ function render() {
   if (editing()) { dirty = true; return; }
   dirty = false;
   // one broken section (bad data) must not blank every section after it
-  for (const f of [renderNote, renderSize, renderComp, renderPoll, renderGrid, renderChars, renderCal, renderSheet, renderCharts, renderProfs, renderSoon, renderGuild, renderPvp, renderDgs, renderDg, renderCmp, renderStreamers, renderStats, renderRecipes, renderAh, renderRaidReady, renderYday, renderOrderBadge, notifyCheck, renderMe, renderOnline, renderDr, renderWallet, renderBets, renderFame, syncFame])
+  for (const f of [renderNote, renderSize, renderComp, renderPoll, renderGrid, renderChars, renderCal, renderSheet, renderCharts, renderProfs, renderSoon, renderGuild, renderPvp, renderDgs, renderDg, renderCmp, renderStreamers, renderStats, renderRecipes, renderAh, renderRaidReady, renderYday, renderOrderBadge, notifyCheck, renderMe, renderOnline, renderDr, renderWallet, renderBets, renderFame, syncFame, renderAdmin])
     try { f(); } catch (e) { console.error(f.name, e); }
   $("#new-name").disabled = $("#add-btn").disabled = readOnly || offline || !auth?.admin;
   renderAuth();
@@ -2662,16 +2680,6 @@ function drawAuth() {
       ${field("auth-new", "New password", "new-password")}${field("auth-new2", "Again", "new-password")}
       <div class="sheet-note" id="auth-note" role="status"></div>
       <div class="sheet-foot"><span></span><button class="btn" type="submit">Save</button></div></form>`;
-  } else if (m === "admin") {
-    const acc = authUI.accounts;
-    html = head("Manage") + (!acc ? `<p class="empty">Loading…</p>` : `<div class="adm-list">${players.map(p => {
-      const a = acc.find(x => x.player === p.id), self = p.id === auth.player;
-      const st = !a ? "no access" : a.must_change ? "initial password" : "own password";
-      return `<div class="adm-row"><div><b>${esc(p.name)}</b>${a?.admin ? ` <span class="adm">admin</span>` : ""}<span class="cap">${st}</span></div>
-        <div class="adm-btns">${a ? `<button type="button" class="ob" data-act="admrole" data-id="${esc(p.id)}" data-v="${a.admin ? 0 : 1}" ${self ? "disabled" : ""}>${a.admin ? "Remove admin" : "Make admin"}</button>` : ""}
-        <button type="button" class="ob" data-act="admreset" data-id="${esc(p.id)}">${a ? "Reset password" : "Create access"}</button></div></div>`;
-    }).join("")}</div><p class="cap">A reset sets the initial password “Forever”. The player will be asked to choose their own on login.</p>`)
-      + `<div class="sheet-note" id="auth-note" role="status"></div>`;
   }
   if (m === "notif") {
     const perm = !("Notification" in window) ? "none" : Notification.permission;
@@ -2707,11 +2715,7 @@ async function authSubmit(mode) {
     } catch (e) { authNote(/bad old/.test(e.message) ? "The current password is wrong." : /password/.test(e.message) ? "The password must be 4 to 64 characters and not “Forever”." : dbError(e, "Couldn't change the password.")); }
   }
 }
-async function openAdmin() {
-  openAuth("admin", { accounts: null });
-  try { authUI.accounts = await dbRef.call("admin_accounts", { p_token: auth.token }) || []; drawAuth(); }
-  catch (e) { authNote(dbError(e, "Couldn't load the list.")); }
-}
+function openAdmin() { closeAuth(); menu(false); location.hash = "admin"; } // hashchange → readHash → applyView
 // Streamers and friends to compare with: admin only, checked on the server (watch_add fetches the character right away).
 async function watchAdd(form) {
   const n = form.n.value.trim(), r = form.r.value, l = form.l.value.trim(), id = r + "." + n.toLowerCase().replace(/\s+/g, "-");
@@ -2731,9 +2735,121 @@ async function watchDel(id) {
   catch (e) { toast(dbError(e, "Couldn't remove.")); }
 }
 async function adminDo(fn, args, done) {
-  try { await dbRef.call(fn, { p_token: auth.token, ...args }); toast(done); await openAdmin(); }
-  catch (e) { authNote(/own admin/.test(e.message) ? "You can't remove yourself from admins." : dbError(e, "That didn't work.")); }
+  try { await dbRef.call(fn, { p_token: auth.token, ...args }); toast(done); loadAdmin(); }
+  catch (e) { toast(/own admin/.test(e.message) ? "You can't remove yourself from admins." : dbError(e, "That didn't work.")); }
 }
+/* ---------- admin page (#admin) ---------- */
+// Admin only, checked on the server: every admin_* RPC refuses a session that isn't an admin's. Read on demand, never kept in docs.
+// Keys and secrets never reach the page. Spec: docs/superpowers/specs/2026-12-14-admin-page-design.md
+const adm = { st: null, gh: null, acc: null, loaded: false, loading: false, err: "", fails: false, busy: "", v: 0 };
+let admDrawn = "";
+// [key in admin_status.fresh, label, amber after (hours), red after (hours)]
+const ADM_SRC = [
+  ["roster", "Guild roster", 2, 6], ["chars", "Character sheets", 2, 6], ["levels", "Day-by-day levels", 2, 6],
+  ["recipes", "Known recipes", 2, 6], ["zones", "Quest zones", 12, 48], ["watch", "Streamers and friends", 2, 6],
+  ["talents", "Talent trees (weekly)", 192, 360], ["news", "News", 1, 3],
+  ["ah113", "Auction: PvP Horde", 1.5, 3], ["ah116", "Auction: PvP Blackwater", 1.5, 3], ["ahday", "Auction: daily summary", 1.5, 3],
+  ["hist", "Auction: price history cache", 1.5, 3], ["dims", "Item descriptions", 30, 72]];
+const ADM_JOBS = {
+  "guild-sync": "Guild roster, characters, levels (hourly)", "guild-recipes": "Recipe details", "guild-zones": "Quest zone lists",
+  "guild-ach": "Achievement details", "news-sync": "News", "ah-hist": "Auction price history cache",
+  "ah-poll": "Asks Blizzard for a new auction snapshot, starts the auction job", "cron-clean": "Deletes run log entries older than 14 days",
+  "admin-run-guild": "Manual guild sync (removes itself)" };
+function admAgo(ms) {
+  if (!ms) return "never";
+  const m = Math.round((Date.now() - ms) / 6e4);
+  return m < 1 ? "just now" : m < 60 ? m + " min ago" : m < 48 * 60 ? Math.round(m / 60) + " h ago" : Math.round(m / 1440) + " days ago";
+}
+const admWhen = ms => ms ? new Date(ms).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "";
+const admDur = s => s == null ? "" : s < 60 ? Math.round(s) + " s" : Math.floor(s / 60) + " min " + pad2(Math.round(s % 60)) + " s";
+async function loadAdmin() {
+  if (!auth?.admin || !dbRef || adm.loading) return;
+  adm.loading = true; adm.err = ""; adm.v++; renderAdmin();
+  const tok = { p_token: auth.token };
+  const [st, gh, acc] = await Promise.allSettled([dbRef.call("admin_status", tok), dbRef.call("admin_gh_runs", tok), dbRef.call("admin_accounts", tok)]);
+  adm.loading = false; adm.loaded = true; adm.v++;
+  if (st.status === "fulfilled") adm.st = st.value; else adm.err = dbError(st.reason, "Couldn't load the status.");
+  adm.gh = gh.status === "fulfilled" ? gh.value || [] : [];
+  adm.acc = acc.status === "fulfilled" ? acc.value || [] : adm.acc;
+  renderAdmin();
+}
+async function admRun(what) {
+  adm.busy = what; adm.v++; renderAdmin();
+  try {
+    await dbRef.call("admin_run", { p_token: auth.token, p_what: what });
+    toast({ guild: "Guild sync queued: it starts within a minute and takes about 2 minutes.",
+      ah: "Auction job started on GitHub. New prices in about 3 minutes, if Blizzard has a newer snapshot.",
+      dims: "Item descriptions job started on GitHub. It takes a few minutes." }[what]);
+  } catch (e) {
+    toast(/cooldown/.test(e.message) ? "It was started a moment ago. Try again later."
+      : /already queued/.test(e.message) ? "A manual guild sync is already waiting to start."
+      : /HTTP/.test(e.message) ? "GitHub refused to start the job: " + e.message.replace(/^.*GitHub answered /, "") : dbError(e, "Couldn't start it."));
+  }
+  adm.busy = ""; await loadAdmin();
+}
+function admTable(head, rows, cls = "") {
+  return `<div class="scroll gtable adm-t ${cls}"><table><thead><tr>${head.map(h => `<th>${h}</th>`).join("")}</tr></thead><tbody>${rows.join("")}</tbody></table></div>`;
+}
+function renderAdmin() {
+  const box = $("#adm"), isAdm = !!auth?.admin;
+  $("#nav-admin").hidden = !isAdm;
+  if (!isAdm && adm.loaded) Object.assign(adm, { st: null, gh: null, acc: null, loaded: false }); // logged out: drop what was read
+  if (view !== "admin") return;
+  if (isAdm && !adm.loaded && !adm.loading) { loadAdmin(); return; }
+  const key = [isAdm, auth?.player, adm.v, players.map(p => p.id).join()].join("|");
+  if (key === admDrawn) return;
+  admDrawn = key;
+  const sec = (id, title, cap, body) => `<section class="panel" aria-labelledby="${id}"><div class="panel-head"><h2 id="${id}">${title}</h2>${cap ? `<span class="cap">${cap}</span>` : ""}</div>${body}</section>`;
+  if (!isAdm) { box.innerHTML = sec("h-adm", "Admin", "", `<p class="empty">Admins only.</p>`); return; }
+  const st = adm.st, refresh = `<button type="button" class="ob" data-act="admrefresh" ${adm.loading ? "disabled" : ""}>${adm.loading ? "Loading…" : "Refresh"}</button>`;
+  if (!st) { box.innerHTML = sec("h-adm", "Admin", "", `<p class="empty">${adm.err ? esc(adm.err) : "Loading…"}</p>${adm.err ? refresh : ""}`); return; }
+  const fresh = st.fresh || {}, gh = st.gh || {};
+  // 1. data health
+  const health = ADM_SRC.map(([k, label, amber, red]) => {
+    const at = fresh[k], h = at ? (Date.now() - at) / 36e5 : Infinity, c = h > red ? "red" : h > amber ? "amber" : "ok";
+    return `<tr><td><span class="adm-dot ${c}" aria-hidden="true"></span>${esc(label)}</td><td title="${esc(admWhen(at))}">${esc(admAgo(at))}</td><td class="cap">${c === "ok" ? "fresh" : c === "amber" ? "late" : "stale"}</td></tr>`;
+  });
+  // 2. run now
+  const runBtn = (what, label, last, note, lastLbl) => `<div class="adm-run"><button type="button" class="ob" data-act="admrun" data-v="${what}" ${adm.busy ? "disabled" : ""}>${adm.busy === what ? "Starting…" : label}</button>
+    <span class="cap">${note} ${lastLbl}: ${esc(admAgo(last))}.</span></div>`;
+  const run = runBtn("guild", "Sync the guild", gh["admin_run:guild"], "Roster, characters, recipes, streamers. Runs on its own every hour; a manual run waits 10 minutes before the next.", "Last manual run")
+    + runBtn("ah", "Fetch the auction", gh["gh_started:ah.yml"], "Starts the GitHub job now. It does nothing if Blizzard has no newer snapshot.", "Last started")
+    + runBtn("dims", "Refresh item descriptions", gh["gh_started:dims.yml"], "Runs once a day on its own.", "Last started from here or by the auction check");
+  // 3. jobs
+  const jobs = (st.jobs || []).map(j => {
+    const bad = j.last_status === "failed";
+    return `<tr class="${bad ? "adm-bad" : ""}"><td><b>${esc(j.name)}</b><span class="cap adm-sub">${esc(ADM_JOBS[j.name] || "")}</span></td><td>${esc(j.schedule)}</td>
+      <td title="${esc(admWhen(j.last_at))}">${esc(admAgo(j.last_at))}</td><td>${esc(j.last_status || "")}${j.last_s != null ? " · " + esc(admDur(j.last_s)) : ""}</td>
+      <td>${j.fails24 ? `<b class="adm-red">${j.fails24}</b>` : "0"}</td>
+      <td>${ADM_JOBS[j.name] && j.name !== "admin-run-guild" ? `<button type="button" class="ob" data-act="admjob" data-id="${esc(j.name)}" data-v="${j.active ? 0 : 1}">${j.active ? "Pause" : "Resume"}</button>` : ""}${j.active ? "" : ` <span class="adm-red">paused</span>`}</td></tr>`;
+  });
+  // 4. recent runs: pg_cron and GitHub, newest first
+  const runs = [...(st.runs || []).map(r => ({ at: r[2], job: r[1], s: r[3], ok: r[4] === "succeeded", st: r[4], msg: r[5] || "" })),
+    ...(adm.gh || []).map(r => ({ at: r[1], job: "GitHub " + r[0], s: r[5], ok: r[3] === "success" || r[2] !== "completed", st: r[2] === "completed" ? r[3] : r[2], msg: r[4], url: r[6] }))]
+    .filter(r => !adm.fails || !r.ok).sort((a, b) => b.at - a.at).slice(0, 80)
+    .map(r => `<tr class="${r.ok ? "" : "adm-bad"}"><td title="${esc(admWhen(r.at))}">${esc(admWhen(r.at))}</td><td>${esc(r.job)}</td><td>${esc(admDur(r.s))}</td>
+      <td>${r.url && /^https:\/\/github\.com\//.test(r.url) ? `<a href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.st || "")}</a>` : esc(r.st || "")}</td><td class="adm-msg">${esc(String(r.msg).slice(0, 300))}</td></tr>`);
+  const failToggle = `<label class="nt-row"><input type="checkbox" data-act="admfail" ${adm.fails ? "checked" : ""}> Failures only</label>`;
+  // 5. edits
+  const edits = (st.edits || []).map(([hid, coll, id, by, at, label]) => `<tr><td title="${esc(admWhen(at))}">${esc(admAgo(at))}</td><td>${by ? esc(nameOf(by)) : `<span class="cap">unknown</span>`}</td>
+    <td>${esc(coll)}: ${esc(label || id)}</td><td><button type="button" class="ob" data-act="admundo" data-id="${esc(hid)}" data-label="${esc(coll + ": " + (label || id))}">Restore previous</button></td></tr>`);
+  // 6. accounts
+  const acc = adm.acc;
+  const accounts = !acc ? `<p class="empty">Couldn't load the accounts.</p>` : `<div class="adm-list">${players.map(p => {
+    const a = acc.find(x => x.player === p.id), self = p.id === auth.player;
+    const stt = !a ? "no access" : a.must_change ? "initial password" : "own password";
+    return `<div class="adm-row"><div><b>${esc(p.name)}</b>${a?.admin ? ` <span class="adm">admin</span>` : ""}<span class="cap">${stt}</span></div>
+      <div class="adm-btns">${a ? `<button type="button" class="ob" data-act="admrole" data-id="${esc(p.id)}" data-v="${a.admin ? 0 : 1}" ${self ? "disabled" : ""}>${a.admin ? "Remove admin" : "Make admin"}</button>` : ""}
+      <button type="button" class="ob" data-act="admreset" data-id="${esc(p.id)}">${a ? "Reset password" : "Create access"}</button></div></div>`;
+  }).join("")}</div><p class="cap">A reset sets the initial password “Forever”. The player will be asked to choose their own on login.</p>`;
+  box.innerHTML = sec("h-admh", "Data health", "When each source was last updated. Amber: late, red: stale.", admTable(["Source", "Updated", ""], health) + `<div class="adm-bar">${refresh}${adm.err ? `<span class="cap adm-red">${esc(adm.err)}</span>` : ""}</div>`)
+    + sec("h-admr", "Run now", "", run)
+    + sec("h-admj", "Jobs", "Scheduled jobs in the database. Pausing stops a job until you resume it.", admTable(["Job", "Schedule (UTC)", "Last run", "Result", "Failed 24 h", ""], jobs))
+    + sec("h-adml", "Recent runs", "The latest database jobs and GitHub jobs, newest first, plus every failure of the last 7 days.", failToggle + (runs.length ? admTable(["When", "Job", "Took", "Result", "Message"], runs) : `<p class="empty">Nothing here.</p>`))
+    + sec("h-adme", "Edits", "The latest changes players made. “Restore previous” puts back the version from before that change.", edits.length ? admTable(["When", "Who", "What", ""], edits) : `<p class="empty">No edits yet.</p>`)
+    + sec("h-adma", "Accounts", "", accounts + `<p><a class="glink" href="#streamers">Streamers and friends: add or remove →</a></p>`);
+}
+
 document.addEventListener("submit", e => {
   if (e.target.id === "auth-form") { e.preventDefault(); authSubmit(e.target.dataset.mode); }
   if (e.target.id === "watch-form") { e.preventDefault(); watchAdd(e.target); }
@@ -2919,6 +3035,10 @@ document.addEventListener("click", e => {
   else if (act === "logout") { const t = auth?.token; setAuth(null); if (t) dbRef?.call("logout", { p_token: t }).catch(() => {}); }
   else if (act === "admrole") adminDo("admin_set_admin", { p_player: id, p_admin: b.dataset.v === "1" }, "Done.");
   else if (act === "admreset" && confirm(`Reset ${nameOf(id)}'s password to “Forever”?`)) adminDo("admin_reset", { p_player: id }, "Password reset to “Forever”.");
+  else if (act === "admrefresh") loadAdmin();
+  else if (act === "admrun") admRun(b.dataset.v);
+  else if (act === "admjob" && confirm(`${b.dataset.v === "1" ? "Resume" : "Pause"} the job ${id}?`)) adminDo("admin_job", { p_job: id, p_active: b.dataset.v === "1" }, b.dataset.v === "1" ? "Resumed." : "Paused.");
+  else if (act === "admundo" && confirm(`Put back the version of ${b.dataset.label} from before this change?`)) adminDo("admin_undo", { p_hid: +id }, "Restored.");
   else if (act === "paid") {
     const from = b.dataset.from, to = b.dataset.to, v = +b.dataset.s;
     if (needMe() && confirm(`Did ${nameOf(from)} pay ${nameOf(to)} ${fmtMoney(v)} in the game?`)) addDoc("pays", { from, to, s: v, by: me });
@@ -2950,6 +3070,7 @@ document.addEventListener("change", e => {
     return;
   }
   if (act === "notifk") { notif[t.dataset.k] = t.checked; notifSave(); return; }
+  if (act === "admfail") { adm.fails = t.checked; adm.v++; renderAdmin(); return; }
   if ((act === "ahlo" || act === "ahhi") && id) { // alert limits in gold, stored in copper; empty = no alert
     const p = myP(), raw = t.value.trim(), v = raw === "" ? null : Math.min(1e10, Math.round(Math.max(0, +raw) * 1e4)); // 1e10 copper = 1,000,000g, the server's cap
     if (p && !readOnly && (v === null || isFinite(v))) save(p.id, { ahw: { [id]: { [act === "ahlo" ? "lo" : "hi"]: v } } });
@@ -5324,6 +5445,7 @@ function applyView() {
   if (view === "guild") renderGuild(); // the chart is sized from its container, which has no width while hidden
   if (view === "pvp") renderPvp();
   if (view === "ah") { ahItemDrawn = ahDrawn = ""; renderAh(); } // the chart is sized from its container
+  if (view === "admin") { adm.loaded = false; renderAdmin(); } // fresh numbers each time the page opens
 }
 function menu(on) { // phone drawer; on wide screens the sidebar is always shown and this only resets state
   const was = $("#side").classList.contains("open");
@@ -5341,7 +5463,7 @@ function setTheme(t) {
   document.querySelectorAll("[data-act=theme]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.t === (t || ""))));
 }
 setTheme(document.documentElement.dataset.theme || "");
-const VIEWS = ["home", "char", "streamers", "ah", "news", "calendar", "soon", "guild", "recipes", "pvp", "dungeons", "raids", "stats", "tavern", "bets", "fame", "plan"];
+const VIEWS = ["home", "char", "streamers", "ah", "news", "calendar", "soon", "guild", "recipes", "pvp", "dungeons", "raids", "stats", "tavern", "bets", "fame", "plan", "admin"];
 function readHash() { // #view, or #char/<slug> for a character card
   const h = location.hash.slice(1), c = /^char\/(.+)$/.exec(h), dg = /^dg\/(.+)$/.exec(h), cm = /^cmp\/([^/]+)\/([^/]+)$/.exec(h), ah = /^ah\/(\d{1,9})$/.exec(h);
   if (ah) { view = "ah"; ahSel = +ah[1]; }
