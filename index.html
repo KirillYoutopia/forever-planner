@@ -1272,6 +1272,10 @@ select, .add input, .rtools input, .rf select, .rf input { border-radius: var(--
 /* raid readiness + yesterday */
 #rd-ready .ok, #rd-att .ok, #rd-cds .ok { color: var(--healer); }
 .wl-pull.no { opacity: .5; }
+.run-sel { display: flex; gap: 8px; align-items: center; margin: 4px 0 12px; font-size: 13px; color: var(--muted); } .run-sel select { max-width: 100%; }
+.dtl { list-style: none; margin: 0; padding: 0; font-size: 13px; } .dtl li { display: grid; grid-template-columns: 54px 1fr; gap: 8px; padding: 3px 0; border-bottom: 1px solid var(--line); }
+.dtl li > span { color: var(--muted); font-variant-numeric: tabular-nums; }
+#run-box .ok { color: var(--healer); }
 /* Overview (#overview): the old DAWG dashboard's guild page, on this guild's data */
 .ovgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr)); gap: 12px; margin-top: 14px; }
 .ovc { border: 1px solid var(--line); border-radius: var(--radius-md); padding: 12px 14px; min-width: 0; }
@@ -1716,6 +1720,7 @@ select, .add input, .rtools input, .rf select, .rf input { border-radius: var(--
 
   <section class="panel dgpage" id="dg-box" data-view="dungeon" aria-labelledby="dg-title" hidden></section>
   <section class="panel dgpage" id="raid-box" data-view="raid" aria-labelledby="raid-title" hidden></section>
+  <section class="panel dgpage" id="run-box" data-view="run" aria-labelledby="run-title" hidden></section>
 
   <section class="panel" aria-labelledby="h-raids" data-view="raids" hidden>
     <div class="panel-head"><h2 id="h-raids">Raids</h2><span class="cap">Progress from Warcraft Logs</span></div>
@@ -1981,7 +1986,7 @@ function render() {
   if (editing()) { dirty = true; return; }
   dirty = false;
   // one broken section (bad data) must not blank every section after it
-  for (const f of [renderNote, renderSize, renderComp, renderPoll, renderGrid, renderChars, renderCal, renderSheet, renderCharts, renderProfs, renderSoon, renderGuild, renderPvp, renderDgs, renderDg, renderCmp, renderStreamers, renderStats, renderRecipes, renderAh, renderRaidReady, renderAttune, renderRaidTiles, renderRaidCds, renderOverview, renderRaid, renderRaidHall, renderChanges, renderYday, renderOrderBadge, notifyCheck, renderMe, renderOnline, renderDr, renderWallet, renderBets, renderFame, syncFame, renderAdmin])
+  for (const f of [renderNote, renderSize, renderComp, renderPoll, renderGrid, renderChars, renderCal, renderSheet, renderCharts, renderProfs, renderSoon, renderGuild, renderPvp, renderDgs, renderDg, renderCmp, renderStreamers, renderStats, renderRecipes, renderAh, renderRaidReady, renderAttune, renderRaidTiles, renderRaidCds, renderOverview, renderRaid, renderRun, renderRaidHall, renderChanges, renderYday, renderOrderBadge, notifyCheck, renderMe, renderOnline, renderDr, renderWallet, renderBets, renderFame, syncFame, renderAdmin])
     try { f(); } catch (e) { console.error(f.name, e); }
   $("#new-name").disabled = $("#add-btn").disabled = readOnly || offline || !auth?.admin;
   renderAuth();
@@ -3102,6 +3107,7 @@ document.addEventListener("click", e => {
   else if (act === "ahclose") { ahSel = 0; try { history.replaceState(null, "", "#ah"); } catch {} renderAh(); }
   else if (act === "ovtab") { ovTab = b.dataset.v; renderOverview(); }
   else if (act === "ovmax") { ovMax = !ovMax; renderOverview(); }
+  else if (act === "runmode") { runMode = b.dataset.v; renderRun(); }
   else if (act === "rdpug") { rdPugs = !rdPugs; render(); }
   else if (act === "ahmode") { ahMode = b.dataset.v === "d" ? "d" : "h"; renderAh(); }
   else if (act === "nav" && b.dataset.nav === "char") { menu(false); openCard(gOpen || cardDefault()); }
@@ -4221,7 +4227,7 @@ function renderRaidCds() {
 function logCard(r) {
   const d = new Date(r.start), enc = [...new Set(r.fights.map(f => f.enc))], kills = new Set(r.fights.filter(f => f.kill).map(f => f.enc));
   const dead = r.fights.reduce((a, f) => a + (f.dead?.length || 0), 0);
-  return `<div class="wl"><div class="wl-head"><b>${d.getDate()} ${MON[d.getMonth()]}, ${d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}</b><span class="cap">${Math.round((r.end - r.start) / 6e4)} min · ${r.fights.length} ${plural(r.fights.length, "pull", "pulls", "pulls")} · ${kills.size} ${plural(kills.size, "kill", "kills", "kills")} · ${dead} ${plural(dead, "death", "deaths", "deaths")}${r.owner ? ` · logged by ${esc(r.owner)}` : ""}</span>
+  return `<div class="wl"><div class="wl-head"><a href="#run/${encodeURIComponent(r.code)}"><b>${d.getDate()} ${MON[d.getMonth()]}, ${d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}</b> · Raid detail →</a><span class="cap">${Math.round((r.end - r.start) / 6e4)} min · ${r.fights.length} ${plural(r.fights.length, "pull", "pulls", "pulls")} · ${kills.size} ${plural(kills.size, "kill", "kills", "kills")} · ${dead} ${plural(dead, "death", "deaths", "deaths")}${r.owner ? ` · logged by ${esc(r.owner)}` : ""}</span>
     <a class="cap" href="https://forever.warcraftlogs.com/reports/${encodeURIComponent(r.code)}" target="_blank" rel="noopener">Open on Warcraft Logs ↗</a></div>${
     enc.map(e => {
       const fs = r.fights.filter(f => f.enc === e), k = fs.find(f => f.kill);
@@ -4290,6 +4296,60 @@ function renderRaid() {
   const deathHtml = dead ? `<h3 class="sub">What kills us</h3><div class="rdeath">${Object.entries(by).sort((a, b) => b[1] - a[1]).map(([a, n]) => `<span>${esc(a)} · <b>${n}</b></span>`).join("")}</div>` : "";
   el.innerHTML = back + hero + tiles + bossTab + playerTab + deathHtml + `<h3 class="sub">Raid nights</h3>` + [...logs].reverse().map(logCard).join("")
     + `<p class="gnote">From Warcraft Logs (personal logs for now). Parse: WCL's percentile for the spec on that boss, by DPS, and by HPS for healers.</p>`;
+}
+// Raid detail (#run/<code>): one raid night (one report) in depth, in the style of the old Streamlit "Raid Detail":
+// who came, damage and healing over the whole night, deaths in order, consumables. #raid/<id> stays the raid as a place
+// (progress over every night); this page is a single visit.
+let runOpen = "", runMode = "stats";
+function renderRun() {
+  const el = $("#run-box"); if (!el || view !== "run") return;
+  const r = wlogs.find(x => x.code === runOpen), back = `<a class="dback" href="#raids">← All raids</a>`;
+  if (!r) { el.innerHTML = back + `<p class="empty">${wlogs.length ? "No such raid log." : "Loading…"}</p>`; return; }
+  const R = RAIDS.find(x => x.name === r.zone), d = new Date(r.start), tm = t => new Date(t).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+  const len = Math.round((r.end - r.start) / 6e4), ROLE_ORD = { tanks: 0, healers: 1, dps: 2 };
+  document.title = `${r.zone} ${d.getDate()} ${MON[d.getMonth()]} · ${DOC_TITLE}`;
+  const runs = wlogs.filter(x => Array.isArray(x.fights)).sort((a, b) => b.start - a.start);
+  const sel = `<label class="run-sel">Raid night <select id="run-sel">${runs.map(x => { const t = new Date(x.start);
+    return `<option value="${esc(x.code)}"${x.code === r.code ? " selected" : ""}>${t.getDate()} ${MON[t.getMonth()]} ${t.getFullYear()} — ${esc(x.zone)}</option>`; }).join("")}</select></label>`;
+  const hero = `<div class="dhero">${R ? `<img src="${esc(R.art)}" alt="" onerror="this.parentNode.classList.add('none');this.remove()">` : ""}
+    <div class="dhero-t"><span class="eyebrow">Raid night · ${d.getDate()} ${MON[d.getMonth()]} ${d.getFullYear()} · ${tm(r.start)}–${tm(r.end)} · ${len >= 60 ? `${Math.floor(len / 60)}h ` : ""}${len % 60}m</span>
+    <h2 id="run-title">${esc(r.zone)}</h2></div></div>
+    <p class="cap">${r.owner ? `Logged by ${esc(r.owner)} · ` : ""}<a href="https://forever.warcraftlogs.com/reports/${encodeURIComponent(r.code)}" target="_blank" rel="noopener">Open on Warcraft Logs ↗</a>${R ? ` · <a href="#raid/${R.id}">${esc(R.name)}: all nights →</a>` : ""}</p>`;
+  // per player over the whole night: damage and healing (per-second figures × pull length), deaths, roles and specs from the kills
+  const P = {}, me = n => P[n] ??= { n, dmg: 0, heal: 0, dead: 0, pulls: 0, role: "", spec: "", cls: r.cls?.[n] || "", parse: [], fe: 0, food: 0 };
+  const cons = r.cons || {};
+  for (const f of r.fights) {
+    const sec = f.d / 1000, inn = new Set([...Object.keys(f.dps || {}), ...Object.keys(f.hps || {}), ...Object.keys(f.c || {})]);
+    for (const n of inn) { const x = me(n); x.pulls++; x.dmg += (f.dps?.[n] || 0) * sec; x.heal += (f.hps?.[n] || 0) * sec;
+      const c = (f.c?.[n] || []).map(m => cons[m]); x.fe += c.includes("flask") || c.includes("elixir"); x.food += c.includes("food"); }
+    for (const [n] of f.dead || []) me(n).dead++;
+    for (const [n, cls, spec, role, , pct] of f.p || []) { const x = me(n); x.role = role; x.spec = spec; x.cls ||= cls; if (pct != null) x.parse.push(pct); }
+  }
+  for (const x of Object.values(P)) x.role ||= x.heal > x.dmg ? "healers" : "dps";
+  const all = Object.values(P).filter(x => x.pulls).sort((a, b) => wlGuild(b.n) - wlGuild(a.n) || ROLE_ORD[a.role] - ROLE_ORD[b.role] || b.dmg + b.heal - a.dmg - a.heal);
+  const pugN = all.filter(x => !wlGuild(x.n)).length, rows = rdPugs ? all : all.filter(x => wlGuild(x.n));
+  const enc = [...new Set(r.fights.map(f => f.enc))], kills = new Set(r.fights.filter(f => f.kill).map(f => f.enc));
+  const dead = r.fights.reduce((a, f) => a + (f.dead?.length || 0), 0), roleN = k => all.filter(x => x.role === k).length;
+  const tiles = cTiles([["Players", `${all.length - pugN} <small class="cap">guild</small> + ${pugN} <small class="cap">PUG</small>`], ["Bosses killed", `${kills.size} / ${enc.length}`],
+    ["Pulls", `${r.fights.length} · ${r.fights.filter(f => !f.kill).length} wipes`], ["Deaths", `${dead} <small class="cap">incl. PUGs</small>`], ["Tanks / healers / DPS", `${roleN("tanks")} / ${roleN("healers")} / ${roleN("dps")}`]]);
+  const ROLE_T = { tanks: "Tank", healers: "Healer", dps: "DPS" }, dash = `<span class="z">—</span>`;
+  const cell = x => { const c = CLASSES.find(k => k.id === x.cls), best = x.parse.length ? Math.max(...x.parse) : null;
+    return `<td class="l">${c ? cdot(c) : ""}${wlWho(x.n)}</td><td class="l cm">${ROLE_T[x.role]}${x.spec ? " · " + esc(x.spec) : ""}</td><td class="hk">${x.dmg ? fmtN(Math.round(x.dmg)) : dash}</td><td class="hk">${x.heal ? fmtN(Math.round(x.heal)) : dash}</td>
+      <td>${best == null ? dash : `<b class="pc-${parseCls(best)}">${best}</b>`}</td><td class="hk">${x.dead || ""}</td><td class="hk">${r.il?.[x.n] || dash}</td><td class="hk">${x.fe ? Math.round(x.fe / x.pulls * 100) + "%" : ""}</td><td class="hk">${x.food ? Math.round(x.food / x.pulls * 100) + "%" : ""}</td>`; };
+  const head = `<thead><tr><th class="l">Player</th><th class="l">Role</th><th>Damage</th><th>Healing</th><th>Best parse</th><th>Deaths</th><th>Item level</th><th>Flask / elixir</th><th>Food</th></tr></thead>`;
+  const table = (list, btn) => `<div class="scroll"><table class="ptab rdtab">${head}<tbody>${list.map(x => `<tr>${cell(x)}</tr>`).join("")}${btn ? pugBtn(pugN, 9) : ""}</tbody></table></div>`;
+  const modes = `<div class="cc-tabs"><div class="seg" role="group" aria-label="Player view">${[["stats", "Stats"], ["role", "By role"]].map(([v, t]) => `<button type="button" data-act="runmode" data-v="${v}" aria-pressed="${runMode === v}">${t}</button>`).join("")}</div></div>`;
+  const players = `<h3 class="sub">Players</h3>${modes}` + (runMode === "role"
+    ? ["tanks", "healers", "dps"].map(k => { const l = rows.filter(x => x.role === k).sort((a, b) => (k === "healers" ? b.heal - a.heal : b.dmg - a.dmg)); return l.length ? `<h4 class="cc-h4">${{ tanks: "Tanks", healers: "Healers", dps: "DPS" }[k]} · ${l.length}</h4>${table(l, false)}` : ""; }).join("")
+      + (pugN ? `<p><button type="button" class="link" data-act="rdpug">${rdPugs ? "Hide" : "Show"} ${pugN} ${plural(pugN, "PUG", "PUGs", "PUGs")}</button></p>` : "")
+    : table(rows, true));
+  const bosses = `<h3 class="sub">Bosses this night</h3>` + logCard(r).replace(/^<div class="wl"><div class="wl-head">[\s\S]*?<\/div>/, `<div class="wl">`);
+  const deaths = r.fights.flatMap((f, i) => (f.dead || []).map(([n, ms, ab]) => ({ f, i, n, ms, ab }))).filter(x => rdPugs || wlGuild(x.n));
+  const by = {}; for (const x of deaths) by[x.ab || "Unknown"] = (by[x.ab || "Unknown"] || 0) + 1;
+  const deathHtml = deaths.length ? `<h3 class="sub">Deaths <span class="cap">${rdPugs ? "everyone" : "guild members"}</span></h3><div class="rdeath">${Object.entries(by).sort((a, b) => b[1] - a[1]).map(([a, n]) => `<span>${esc(a)} · <b>${n}</b></span>`).join("")}</div>
+    <details class="gtable"><summary>Death timeline · ${deaths.length}</summary><ul class="dtl">${deaths.map(x => `<li><span>${tm(r.start + x.f.s + x.ms)}</span><div><b>${esc(x.n)}</b> · ${esc(x.f.name)}, pull ${r.fights.filter((g, j) => j <= x.i && g.enc === x.f.enc).length}${x.f.kill ? " (kill)" : ""}, at ${mmss(x.ms)}${x.ab ? ` · <span class="cap">${esc(x.ab)}</span>` : ""}</div></li>`).join("")}</ul></details>` : "";
+  el.innerHTML = back + sel + hero + tiles + players + bosses + deathHtml
+    + `<p class="gnote">One raid night from Warcraft Logs. Damage and healing are summed over every boss pull (trash isn't in the stored summary). Role and spec come from the kills; someone who was only in wipes counts as a healer if they healed more than they hit. Flask / elixir and food: share of the player's pulls with that buff.</p>`;
 }
 // Raid Hall (Hall of Fame): leaders computed from the Warcraft Logs reports, guild characters only (PUGs in the logs are left out).
 // Same halls and titles as the old dashboard; values are live, so the leader changes as new logs come in.
@@ -6139,10 +6199,10 @@ function wantLazy() { // big collections, fetched when a page that uses them ope
   if (["recipes", "char", "cmp", "ah"].includes(view)) dbRef?.want?.("gcat");
   if (view === "char" || view === "cmp") dbRef?.want?.("gtalents");
   if (["char", "cmp", "streamers"].includes(view)) dbRef?.want?.("wchars");
-  if (["raids", "raid", "fame", "changes", "char", "overview"].includes(view)) dbRef?.want?.("wlogs");
+  if (["raids", "raid", "run", "fame", "changes", "char", "overview"].includes(view)) dbRef?.want?.("wlogs");
 }
 // pages without their own menu item, by the item that holds them (merged pages are tabs: .vtabs)
-const NAV_TOP = { raid: "raids", raidprep: "raids", dungeon: "dungeons", cmp: "char", guild: "home", bets: "tavern", soon: "calendar", plan: "calendar" };
+const NAV_TOP = { raid: "raids", run: "raids", raidprep: "raids", dungeon: "dungeons", cmp: "char", guild: "home", bets: "tavern", soon: "calendar", plan: "calendar" };
 function applyView() {
   wantLazy();
   document.querySelectorAll("[data-view]").forEach(el => { el.hidden = !el.dataset.view.split(" ").includes(view); });
@@ -6152,6 +6212,7 @@ function applyView() {
   if (view === "char") { renderGSheet(); scrollTo(0, 0); }
   if (view !== "dungeon" && view !== "cmp") document.title = DOC_TITLE;
   if (view === "dungeon") { renderDg(); scrollTo(0, 0); }
+  if (view === "run") scrollTo(0, 0);
   if (view === "cmp") { cmpDrawn = ""; renderCmp(); scrollTo(0, 0); }
   if (view === "streamers") { stDrawn = ""; renderStreamers(); }
   if (view === "guild") renderGuild(); // the chart is sized from its container, which has no width while hidden
@@ -6181,12 +6242,13 @@ function setTheme(t) {
   document.querySelectorAll("[data-act=themecycle]").forEach(b => { b.setAttribute("aria-label", lbl); b.title = lbl; b.innerHTML = THEME_ICON[t || "auto"]; });
 }
 setTheme(document.documentElement.dataset.theme || "");
-const VIEWS = ["home", "char", "streamers", "ah", "news", "calendar", "soon", "guild", "recipes", "pvp", "dungeons", "raids", "raidprep", "raid", "stats", "overview", "tavern", "bets", "fame", "plan", "admin", "changes"];
+const VIEWS = ["home", "char", "streamers", "ah", "news", "calendar", "soon", "guild", "recipes", "pvp", "dungeons", "raids", "raidprep", "raid", "run", "stats", "overview", "tavern", "bets", "fame", "plan", "admin", "changes"];
 function readHash() { // #view, or #char/<slug> for a character card
-  const h = location.hash.slice(1), c = /^char\/(.+)$/.exec(h), dg = /^dg\/(.+)$/.exec(h), cm = /^cmp\/([^/]+)\/([^/]+)$/.exec(h), ah = /^ah\/(\d{1,9})$/.exec(h), rd = /^raid\/([a-z]+)$/.exec(h);
+  const h = location.hash.slice(1), c = /^char\/(.+)$/.exec(h), dg = /^dg\/(.+)$/.exec(h), cm = /^cmp\/([^/]+)\/([^/]+)$/.exec(h), ah = /^ah\/(\d{1,9})$/.exec(h), rd = /^raid\/([a-z]+)$/.exec(h), rn = /^run\/([A-Za-z0-9]{8,32})$/.exec(h);
   if (ah) { view = "ah"; ahSel = +ah[1]; }
   else if (c) { view = "char"; try { gOpen = decodeURIComponent(c[1]); } catch { gOpen = ""; } }
   else if (rd) { view = "raid"; raidOpen = rd[1]; }
+  else if (rn) { view = "run"; runOpen = rn[1]; }
   else if (dg) { view = "dungeon"; try { dgOpen = decodeURIComponent(dg[1]); } catch { dgOpen = ""; } }
   else if (cm) { view = "cmp"; try { cmpA = decodeURIComponent(cm[1]); cmpB = decodeURIComponent(cm[2]); } catch { cmpA = cmpB = ""; } }
   else { view = VIEWS.includes(h) ? h : "home"; if (view === "ah") ahSel = 0; }
@@ -6195,6 +6257,7 @@ $("#gc-box").addEventListener("change", e => {
   if (e.target.id === "cc-sel" && e.target.value) openCard(e.target.value);
   if (e.target.id === "cc-cmp" && e.target.value) openCmp(gOpen, e.target.value);
 });
+$("#run-box").addEventListener("change", e => { if (e.target.id === "run-sel") location.hash = "run/" + e.target.value; });
 $("#cmp-box").addEventListener("change", e => {
   if (e.target.id === "cmp-a" && e.target.value) openCmp(e.target.value, cmpB);
   if (e.target.id === "cmp-b" && e.target.value) openCmp(cmpA, e.target.value);
