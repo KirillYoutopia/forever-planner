@@ -1523,9 +1523,9 @@ select, .add input, .rtools input, .rf select, .rf input { border-radius: var(--
         <p class="cd-sub" id="cd-launch-sub"></p>
       </div>
       <div class="cd">
-        <h3>Until Hardcore starts, roughly</h3>
+        <h3>Until Hardcore starts</h3>
         <div class="cd-hc"><b id="cd-hc-n">--</b><span id="cd-hc-u">days</span></div>
-        <p class="cd-sub" id="cd-hc-sub">No official date yet. Rough guess: 9 January 2027.</p>
+        <p class="cd-sub" id="cd-hc-sub">Official: 4 February 2027, 23:00 GMT (5 February, 00:00 CET).</p>
       </div>
     </div>
     <figure class="road">
@@ -1944,7 +1944,7 @@ let calWeeks = 4, sheet = null, sheetNote = "", hFrom = 18, hTo = 23;
 
 const LAUNCH_AT = Date.UTC(2026, 10, 4, 23, 0); // 5 ноября 2026, 00:00 CET (UTC+1)
 const RAIDS_AT = Date.UTC(2026, 11, 9, 23, 0); // рейды: 9 декабря по карте, в тот же час, что и запуск = 10 декабря, 00:00 CET
-const HC_AT = Date.UTC(2027, 0, 9, 0, 0);       // догадка: месяц после рейдов. Официально только «Winter 2026»
+const HC_AT = Date.UTC(2027, 1, 4, 23, 0);     // официально: 4 февраля 2027, 23:00 GMT = 5 февраля, 00:00 CET (новость Blizzard 24319210)
 let view = "home";
 
 const $ = s => document.querySelector(s);
@@ -2436,7 +2436,7 @@ function renderRip() {
     const p = byId[d.by];
     return `<div class="stone">${delBtn("ripdel", d.id, "Remove gravestone of " + p.name)}<div class="ripx">R · I · P</div><b>${esc(p.name)}</b>
       <div class="c">${d.lvl ? `lvl ${esc(d.lvl)}` : ""}${p.main?.cls ? ` · ${esc(p.main.cls)}` : ""}${d.killer ? `<br>${esc(d.killer)}` : ""}</div>${d.words ? `<div class="q">“${esc(d.words)}”</div>` : ""}</div>`;
-  }).join("")}</div>` : `<p class="empty">${loaded ? "Nobody has died yet. Hardcore starts in winter." : "Loading…"}</p>`)
+  }).join("")}</div>` : `<p class="empty">${loaded ? "Nobody has died yet. Hardcore starts on 5 February." : "Loading…"}</p>`)
     + (list.length && alive.length ? `<div class="alive">No deaths: ${alive.map(p => `<span class="chip">${esc(p.name)}</span>`).join("")}</div>` : "");
 }
 function addDoc(coll, data) {
@@ -4048,13 +4048,13 @@ function guildJourney() {
   const kills = {}; // day -> raid -> [bosses first killed that day]
   for (const R of RAIDS) for (const b of raidData(R.name).bosses) { const k = b.pulls.find(f => f.kill); if (k) { const d = parisDay(k.at); ((kills[d] ??= {})[R.name] ??= []).push(b.n); } }
   const fmt = t => { const d = new Date(t); return `${d.getDate()} ${MON[d.getMonth()]} ${d.getFullYear()}`; }, now = Date.now();
-  const nodes = [{ t: LAUNCH_AT, ms: "Launch" }, { t: RAIDS_AT, ms: "Raids open" }, { t: HC_AT, ms: "Hardcore (guess)" },
+  const nodes = [{ t: LAUNCH_AT, ms: "Launch" }, { t: RAIDS_AT, ms: "Raids open" }, { t: HC_AT, ms: "Hardcore" },
     ...Object.entries(kills).map(([d, rs]) => ({ t: Date.parse(d + "T12:00:00Z"), rs }))].sort((a, b) => a.t - b.t);
   const i = nodes.findIndex(n => n.t > now); nodes.splice(i < 0 ? nodes.length : i, 0, { t: now, ms: "Now", now: true });
   return `<h3 class="sub">Guild journey</h3><div class="journey">${nodes.map(n => n.rs
     ? `<div class="jn"><small>${fmt(n.t)}</small>${Object.entries(n.rs).map(([r, bs]) => `<div class="jr">${esc(r)}</div>${bs.map(b => `<div>✓ ${esc(b)}</div>`).join("")}`).join("")}</div>`
     : `<div class="jn ms${n.t > now ? " fut" : ""}"><b>${n.ms}</b><small>${n.now ? "today" : fmt(n.t)}</small></div>`).join("")}</div>
-    <p class="gnote">Milestones and the guild's first kill of each boss (from the raid logs). The Hardcore date is a guess.</p>`;
+    <p class="gnote">Milestones and the guild's first kill of each boss (from the raid logs).</p>`;
 }
 function renderOverview() {
   const el = $("#ov-box"); if (!el || view !== "overview") return;
@@ -6289,12 +6289,12 @@ function tick() {
   const hc = HC_AT - Date.now();
   if (hc > 0) {
     const days = Math.ceil(hc / 864e5);
-    $("#cd-hc-n").textContent = "≈ " + days;
+    $("#cd-hc-n").textContent = days;
     $("#cd-hc-u").textContent = plural(days, "day", "days", "days");
-    $("#scd-h").textContent = `≈ ${days} ${plural(days, "day", "days", "days")}`;
+    $("#scd-h").textContent = `${days} ${plural(days, "day", "days", "days")}`;
   } else {
     $("#cd-hc-n").textContent = "—";
-    $("#cd-hc-u").textContent = "target date passed";
+    $("#cd-hc-u").textContent = "Hardcore is live";
     $("#scd-h").textContent = "—";
   }
 }
