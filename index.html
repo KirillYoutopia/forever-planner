@@ -1273,6 +1273,14 @@ select, .add input, .rtools input, .rf select, .rf input { border-radius: var(--
 #rd-ready .ok { color: var(--healer); } #rd-ready .late { color: var(--horde); }
 #rd-ready td.reps { white-space: normal; text-align: left; min-width: 180px; font-size: 12px; color: var(--muted); }
 #yday.off { display: none; }
+/* What's new */
+#chg > .panel + .panel { margin-top: 16px; }
+.chg-e { padding: 10px 0; border-top: 1px solid var(--line); }
+.chg-e:first-of-type { border-top: 0; }
+.chg-e h3 { font-size: 15px; margin: 0 0 6px; }
+.chg-d { color: var(--muted); font-weight: 600; margin-right: 4px; }
+.chg-e ul { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; font-size: 14px; line-height: 1.45; }
+.chg-e.new h3 .chg-d { color: var(--accent); }
 /* raid page (#raid/<id>) */
 .rbars { display: flex; align-items: flex-end; gap: 2px; height: 30px; min-width: 120px; }
 .rbars i { width: 6px; flex: none; background: var(--bar); border-radius: 2px 2px 0 0; min-height: 2px; }
@@ -1400,6 +1408,7 @@ select, .add input, .rtools input, .rf select, .rf input { border-radius: var(--
   <button type="button" class="tb" data-act="nav" data-nav="ah" aria-pressed="false">Auction</button>
   <button type="button" class="tb" data-act="nav" data-nav="tavern" aria-pressed="false">Tavern</button>
   <button type="button" data-act="nav" data-nav="calendar" aria-pressed="false">Plans</button>
+  <button type="button" data-act="nav" data-nav="changes" aria-pressed="false" id="nav-changes" hidden>What's new<span class="nbadge" id="nb-changes" hidden></span></button>
   <button type="button" data-act="nav" data-nav="admin" aria-pressed="false" id="nav-admin" hidden>Admin</button>
 </nav>
 <nav class="tabbar" aria-label="Main sections">
@@ -1812,6 +1821,7 @@ select, .add input, .rtools input, .rf select, .rf input { border-radius: var(--
   </section>
 
   <div class="adm-page" id="adm" data-view="admin" hidden></div>
+  <div id="chg" data-view="changes" hidden></div>
 </div>
 <footer class="foot" id="auth-foot"></footer>
 <div class="lb" id="lb" data-act="unzoom" hidden><button type="button" class="lb-x" data-act="unzoom" aria-label="Close">✕</button><img alt="World of Warcraft Forever roadmap 2026–2027, full size"></div>
@@ -1931,7 +1941,7 @@ function render() {
   if (editing()) { dirty = true; return; }
   dirty = false;
   // one broken section (bad data) must not blank every section after it
-  for (const f of [renderNote, renderSize, renderComp, renderPoll, renderGrid, renderChars, renderCal, renderSheet, renderCharts, renderProfs, renderSoon, renderGuild, renderPvp, renderDgs, renderDg, renderCmp, renderStreamers, renderStats, renderRecipes, renderAh, renderRaidReady, renderRaidTiles, renderRaid, renderRaidHall, renderYday, renderOrderBadge, notifyCheck, renderMe, renderOnline, renderDr, renderWallet, renderBets, renderFame, syncFame, renderAdmin])
+  for (const f of [renderNote, renderSize, renderComp, renderPoll, renderGrid, renderChars, renderCal, renderSheet, renderCharts, renderProfs, renderSoon, renderGuild, renderPvp, renderDgs, renderDg, renderCmp, renderStreamers, renderStats, renderRecipes, renderAh, renderRaidReady, renderRaidTiles, renderRaid, renderRaidHall, renderChanges, renderYday, renderOrderBadge, notifyCheck, renderMe, renderOnline, renderDr, renderWallet, renderBets, renderFame, syncFame, renderAdmin])
     try { f(); } catch (e) { console.error(f.name, e); }
   $("#new-name").disabled = $("#add-btn").disabled = readOnly || offline || !auth?.admin;
   renderAuth();
@@ -2724,6 +2734,7 @@ function renderAuth() {
   const html = `<span>You: <b>${esc(nameOf(auth.player))}</b>${auth.admin ? ` <span class="adm">admin</span>` : ""}</span>
      ${auth.mustChange ? `<button type="button" class="link warn" data-act="pwd">Change your initial password</button>` : `<button type="button" class="link" data-act="pwd" title="Change password">Password</button>`}
      <button type="button" class="link" data-act="notif">Alerts</button>
+     <a class="link" href="#changes">What's new</a>
      ${auth.admin ? `<button type="button" class="link" data-act="admin">Manage</button>` : ""}
      <button type="button" class="link" data-act="logout">Log out</button>`;
   foot.innerHTML = html;
@@ -4099,6 +4110,64 @@ function renderRaidHall() {
       card(L, "💚", "Most Total Healing", "heal", x => fmtN(Math.round(x.heal / 1e3)) + "k", "healing on bosses"),
       card(L, "🌟", "Highest Parse Ever", "bestPct", x => x.bestPct, "parse", { extra: x => x.best.boss, zero: true })],
       "All time, whatever the period above.");
+}
+// What's new (#changes), for logged-in players: data status (same sources and thresholds as the admin page, from data the
+// page already has, plus the auction's last snapshot) and the user-facing history from CHANGELOG.md, served next to the page.
+const chg = { md: null, err: false, busy: false, ah: null, ahAt: 0, drawn: "", newN: null }; // newN: entries new on this visit
+const CHG_SEEN = "wf-seen-changes";
+async function chgLoad() {
+  if (chg.busy) return; chg.busy = true;
+  if (chg.md == null && !chg.err) {
+    try { const r = await fetch("CHANGELOG.md", { cache: "no-cache" }); if (!r.ok) throw 0; chg.md = await r.text(); } catch { chg.err = true; }
+    renderChanges(); renderChangesBadge();
+  }
+  if (view === "changes" && dbRef && Date.now() - chg.ahAt > 5 * 6e4) {
+    chg.ahAt = Date.now();
+    try { const t = await dbRef.call("ah_totals", { p_house: 113 }); chg.ah = t?.h?.at(-1)?.[0] || null; } catch { chg.ah = null; }
+    renderChanges();
+  }
+  chg.busy = false;
+}
+const chgEntries = md => md.split(/\n(?=## )/).filter(b => b.startsWith("## ")).map(b => {
+  const [head, ...rest] = b.split("\n"), items = [];
+  for (const l of rest) { if (/^- /.test(l)) items.push(l.slice(2)); else if (/^\s+\S/.test(l) && items.length) items[items.length - 1] += " " + l.trim(); }
+  return { head: head.slice(3).trim(), items };
+});
+const chgInline = s => esc(s).replace(/`([^`]+)`/g, "<code>$1</code>");
+function renderChangesBadge() {
+  const b = $("#nb-changes"); if (!b) return;
+  const list = chg.md ? chgEntries(chg.md) : [], seen = localStorage.getItem(CHG_SEEN), i = list.findIndex(e => e.head === seen);
+  const n = !auth || !list.length ? 0 : i < 0 ? (seen ? list.length : 0) : i; // first visit: nothing to flag
+  if (auth && list.length && !seen) localStorage.setItem(CHG_SEEN, list[0].head);
+  b.hidden = !n; b.textContent = n || "";
+}
+function renderChanges() {
+  $("#nav-changes").hidden = !auth;
+  if (auth && (chg.md == null && !chg.err || view === "changes" && Date.now() - chg.ahAt > 5 * 6e4)) chgLoad();
+  const el = $("#chg"); if (!el || view !== "changes") { chg.newN = null; return; }
+  if (!auth) { el.innerHTML = `<p class="empty">Log in to see what's new.</p>`; chg.drawn = ""; return; }
+  const maxAt = o => Math.max(0, ...Object.values(o || {}).map(x => +x?.at || 0)) || null;
+  const src = { roster: +guild?.at || null, chars: maxAt(gchars), levels: Math.max(0, ...glevels.map(r => +r.at || 0)) || null,
+    recipes: maxAt(grec), news: +news?.at || null, ah113: chg.ah };
+  const rows = ADM_SRC.filter(([k]) => k in src).map(([k, label, amber, red]) => {
+    const at = src[k], h = at ? (Date.now() - at) / 36e5 : Infinity, c = h > red ? "red" : h > amber ? "amber" : "ok";
+    return `<tr><td><span class="adm-dot ${c}" aria-hidden="true"></span>${esc(label.replace("Auction: PvP Horde", "Auction prices"))}</td><td title="${esc(admWhen(at))}">${esc(admAgo(at))}</td><td class="cap">${c === "ok" ? "fresh" : c === "amber" ? "late" : "stale"}</td></tr>`;
+  });
+  const logs = wlogs.filter(r => r.start).sort((a, b) => b.start - a.start)[0];
+  if (logs) rows.push(`<tr><td><span class="adm-dot ok" aria-hidden="true"></span>Raid logs (loaded by hand)</td><td>${esc(admWhen(logs.start))}</td><td class="cap">latest raid night</td></tr>`);
+  const list = chg.md ? chgEntries(chg.md) : [];
+  if (chg.newN == null && list.length) { chg.newN = Math.max(0, list.findIndex(e => e.head === localStorage.getItem(CHG_SEEN))); localStorage.setItem(CHG_SEEN, list[0].head); renderChangesBadge(); }
+  const newN = chg.newN || 0;
+  const key = [chg.md?.length, chg.err, rows.join(""), newN].join("|");
+  if (key === chg.drawn) return; chg.drawn = key;
+  const hist = chg.err ? `<p class="empty">Couldn't load the list of changes.</p>` : !chg.md ? `<p class="empty">Loading…</p>`
+    : list.map((e, i) => { const m = /^(\d{4}-\d\d-\d\d)(?:\s*[–-]\s*(\d{4}-\d\d-\d\d))?\s*(?:\((.*)\))?$/.exec(e.head), d = s => `${+s.slice(8, 10)} ${MON[+s.slice(5, 7) - 1]}`;
+      const when = m ? d(m[1]) + (m[2] ? ` – ${d(m[2])}` : "") : esc(e.head), title = m?.[3] ? chgInline(m[3]) : "";
+      return `<div class="chg-e${i < newN ? " new" : ""}"><h3><span class="chg-d">${when}</span>${title ? ` ${title}` : ""}${i < newN ? ` <span class="nbadge">new</span>` : ""}</h3><ul>${e.items.map(t => `<li>${chgInline(t)}</li>`).join("")}</ul></div>`; }).join("");
+  el.innerHTML = `<section class="panel"><div class="panel-head"><h2>Data status</h2><span class="cap">When each source was last updated</span></div>
+      <div class="scroll gtable adm-t"><table><thead><tr><th>Source</th><th>Updated</th><th></th></tr></thead><tbody>${rows.join("")}</tbody></table></div>
+      <p class="gnote">Green: fresh. Amber: late. Red: stale, something may be stuck (the admin page has the details).</p></section>
+    <section class="panel"><div class="panel-head"><h2>What's new</h2><span class="cap">What the site can do, newest first</span></div>${hist}</section>`;
 }
 // Yesterday on the home page: the difference between the last two finished days of glevels (end-of-day values, Paris time).
 function renderYday() {
@@ -5725,7 +5794,7 @@ function wantLazy() { // big collections, fetched when a page that uses them ope
   if (["recipes", "char", "cmp", "ah"].includes(view)) dbRef?.want?.("gcat");
   if (view === "char" || view === "cmp") dbRef?.want?.("gtalents");
   if (["char", "cmp", "streamers"].includes(view)) dbRef?.want?.("wchars");
-  if (["raids", "raid", "fame"].includes(view)) dbRef?.want?.("wlogs");
+  if (["raids", "raid", "fame", "changes"].includes(view)) dbRef?.want?.("wlogs");
 }
 // pages without their own menu item, by the item that holds them (merged pages are tabs: .vtabs)
 const NAV_TOP = { raid: "raids", dungeon: "dungeons", cmp: "char", guild: "home", bets: "tavern", soon: "calendar", plan: "calendar" };
@@ -5766,7 +5835,7 @@ function setTheme(t) {
   document.querySelectorAll("[data-act=themecycle]").forEach(b => { b.setAttribute("aria-label", lbl); b.title = lbl; b.innerHTML = THEME_ICON[t || "auto"]; });
 }
 setTheme(document.documentElement.dataset.theme || "");
-const VIEWS = ["home", "char", "streamers", "ah", "news", "calendar", "soon", "guild", "recipes", "pvp", "dungeons", "raids", "raid", "stats", "tavern", "bets", "fame", "plan", "admin"];
+const VIEWS = ["home", "char", "streamers", "ah", "news", "calendar", "soon", "guild", "recipes", "pvp", "dungeons", "raids", "raid", "stats", "tavern", "bets", "fame", "plan", "admin", "changes"];
 function readHash() { // #view, or #char/<slug> for a character card
   const h = location.hash.slice(1), c = /^char\/(.+)$/.exec(h), dg = /^dg\/(.+)$/.exec(h), cm = /^cmp\/([^/]+)\/([^/]+)$/.exec(h), ah = /^ah\/(\d{1,9})$/.exec(h), rd = /^raid\/([a-z]+)$/.exec(h);
   if (ah) { view = "ah"; ahSel = +ah[1]; }

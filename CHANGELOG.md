@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-16 (What's new)
+
+- Logged-in players get a "What's new" page (menu, or the link next to your name): this history of the site's features, newest first, with new entries marked, and a data status: when the roster, characters, levels, recipes, news, auction prices and raid logs were last updated.
+
 ## 2026-12-16 (Raid Hall)
 
 - Hall of Fame opens with a "Raid Hall" from the raid logs, in the style of the old dashboard: Attendance, Performance, Improvement, Survival, Preparation halls and Guild Legends, 18 titles in all (Attendance King, Boss Destroyer, Professional Floor Inspector, Guild Alchemist…), each with the leader, the number and the runner-up. Filter: all time, this month, last month. Only guild characters count; PUGs in the logs are left out.
@@ -12,6 +16,19 @@
 ## 2026-12-15 (Warcraft Logs on «Raids»)
 
 - «Raids» now shows our Warcraft Logs reports: every pull per boss (wipes with the boss's health left), and for each kill every player's DPS (HPS for healers) with the WCL parse, plus a link to the full log. The first two Barrow Deeps logs are loaded; Chillhowl is down.
+
+## 2026-12-14 – 2026-12-15 (new menu, admin page, statistics ranking)
+
+- A shorter menu: 12 items instead of 17, related pages grouped as tabs, and a tab bar at the bottom on phones.
+- Statistics: core members ranked by how many records they hold.
+- Auction prices arrive within minutes of Blizzard's new snapshot instead of once an hour; price history and sparklines load faster.
+- GearScore counts items Blizzard has no item level for (taken from Wowhead).
+- Admin page for the admin: data health, start a sync, scheduled jobs, undo edits, accounts.
+- A new home page is being tried out at `v3.html`.
+
+## 2026-12-02 (lighter alerts)
+
+- Alerts only for watchlist prices and craft orders; auction categories fold again.
 
 ## 2026-12-01 (auction watchlist and alerts)
 
@@ -118,3 +135,22 @@
 - Character card: 3D model with full screen view, character list on the left, «Прогресс по дням» tab
   (level, professions, PvP, deaths, item level, quests, reputation, dungeon bosses).
 - WoW Forever news page.
+
+## 2026-11-13 – 2026-11-15 (the guild site)
+
+- The site became the guild's home: guild roster and levels from the game, a day-by-day level chart, professions overview, raid countdown.
+- Character sheets: gear with armory-style tooltips, talents, enchants, GearScore, a 3D model, and progress day by day.
+- New pages: Recipes (who can craft what), PvP (honorable kills per day), Dungeons (runs per character from boss kills), Statistics, News.
+- Quest progress per zone; twinks linked to their players; Alexey joined as the fifth player.
+
+## 2026-10-23 (tavern, bets, Hall of Fame, logins)
+
+- Tavern: Roll to Death duels rolled by the server, with gold stakes and a debt ledger; who's online.
+- Bets with gold (winners split the losers' gold), and settling debts ("paid").
+- Hall of Fame: achievements recorded automatically with the date, plus a list of what can still be earned.
+- "Soon" page: launch checklist, levels, dungeons, loot wishlist, goals, Hardcore graveyard.
+- Player logins: everyone edits only their own things; the admin can do more.
+
+## 2026-10-22 (the planner)
+
+- The group planner goes live: class picks and bans, mains, professions, calendar of free evenings, and the PvE / PvP vote.

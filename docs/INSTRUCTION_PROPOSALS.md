@@ -142,3 +142,14 @@ the full recipe catalogue in `gcat`, craft orders and favourites, none of which 
   - Warcraft Logs: `wlogs/{reportCode}`: `{ code, at, title, start, end, owner, zone, bosses: [[encounterId, name]], fights: [{ id, enc, name, kill, s, d (ms), pct (boss health left), size, p: [[name, class, spec, role, per second, parse %]] (kills only; healers by HPS) }] }`, plus per pull `dead: [[name, ms into the pull, killing ability]]`, `dps` / `hps: { name: per second }`, `int: { name: interrupt casts }`, `c: { name: [consumable names] }` and per report `il: { name: item level }`, `cls: { name: class }`, `cons: { consumable name: flask | elixir | food | other }` (anything else in `c` is a potion cast). Lazy collection (store.js `LAZY`). «Рейды» shows a tile per raid (`renderRaidTiles()`); the raid page `#raid/<RAIDS id>` (view "raid", `renderRaid()`, `raidData()`) shows bosses, players, deaths and nights (`logCard()`). Written only by `scripts/wcl.py` through `wcl_put` (secret `ah_secret`); run by hand (`.github/workflows/wcl.yml`, secrets `WCL_CLIENT_ID` / `WCL_CLIENT_SECRET`, or locally with `--env ..\wow-guild-backend\.env`); no codes = refresh the stored reports. WoW Forever reports are read through `www.warcraftlogs.com`: the `forever.` API refuses keys not opted into its new rate limits.
 ```
 
+## 2026-12-16: project CLAUDE.md, What's new page and the user-facing changelog (PROPOSED)
+
+**Reason:** CHANGELOG.md is now shown on the site, so its style is a rule; and a new view.
+
+**Affected file:** `CLAUDE.md` (project)
+
+**Proposed wording** (new bullet under "Code conventions"):
+```
+- `CHANGELOG.md` is shown to logged-in players on «What's new» (`#changes`, `renderChanges()`): entries are short, high-level, in the players' words, newest first, headed `## YYYY-MM-DD (title)`. The same page has a data status built from loaded data with the admin page's thresholds (`ADM_SRC`).
+```
+
