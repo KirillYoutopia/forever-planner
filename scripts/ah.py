@@ -47,11 +47,16 @@ def rpc(fn, args):
     key = re.search(r'supabaseAnonKey:\s*"([^"]+)"', cfg).group(1)
     req = urllib.request.Request(url + '/rest/v1/rpc/' + fn, data=json.dumps(args, separators=(',', ':')).encode(), headers={
         'apikey': key, 'Authorization': 'Bearer ' + key, 'Content-Type': 'application/json'})
-    try:
-        with urllib.request.urlopen(req, timeout=120) as r:
-            return json.load(r)
-    except urllib.error.HTTPError as e:  # the server's message says why (denied, bad time, ...)
-        sys.exit(f'{fn}: HTTP {e.code} {e.read().decode(errors="replace")[:300]}')
+    for attempt in range(3):  # a 5xx (e.g. one statement over anon's 3 s timeout while the database is busy) is tried again
+        try:
+            with urllib.request.urlopen(req, timeout=120) as r:
+                return json.load(r)
+        except urllib.error.HTTPError as e:  # the server's message says why (denied, bad time, ...)
+            msg = f'{fn}: HTTP {e.code} {e.read().decode(errors="replace")[:300]}'
+            if e.code < 500 or attempt == 2:
+                sys.exit(msg)
+            print(msg, '- trying again', flush=True)
+            time.sleep(10 * (attempt + 1))
 
 
 QUALITY = {'POOR': 0, 'COMMON': 1, 'UNCOMMON': 2, 'RARE': 3, 'EPIC': 4, 'LEGENDARY': 5, 'ARTIFACT': 6, 'HEIRLOOM': 7}
