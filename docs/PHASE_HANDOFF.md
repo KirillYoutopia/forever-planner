@@ -3,6 +3,8 @@
 ## 2026-12-16: raid fame and the card «Raids» tab (branch `raid-fame`)
 - `raidFame(add)` (called from `fameCands()`): ids `wfk_<encounter>` first kill, `wfl_<encounter>` flawless (pull with empty `dead`), `wkill1_<pid>`, `wpar50_<pid>` / `wpar75_<pid>` (WCL colour boundaries; the owner said 90+ is unrealistic), `wclear_<raidId>`. Only characters owned by a player (`logOwner()`: p.char / alts), so PUGs never get entries. `raidCatalog()` feeds "Can be earned". Written once by `syncFame()` like the other auto entries.
 - Card tab «Raids» (`cardRaids()`, guild characters only, not watched ones): matched by character name in `wlogs`.
+- «Raids» tabs: `raids` (Progress: reset countdown, `renderRaidCds()` lockouts) and `raidprep` (Preparation: `renderAttune()` + `renderRaidReady()`). Reset assumed Wednesday 05:00 CET (`RESET_0`, `lockoutOf`, `nextReset`); first lockout runs from `RAIDS_AT`. Not confirmed for Forever: check in game and fix `RESET_0` if wrong.
+- Onyxia attunement: new read-only RPC `quests_done(p_ids int[])` (supabase.sql, end) returns `{slug: [completed ids]}` for guild members from `bnet_char_quests`. Horde chain only (`ONY_CHAIN`, 4903 … 6602). Query body tested live read-only; the function itself must be created by running the SQL (until then the block says "Not available yet").
 - Verified: headless Chrome at 375 and 1280 px with the two Barrow Deeps logs injected, no console errors; fame candidates and card numbers checked by hand. Not verified: the actual `fame` writes (need a logged-in session on the live site).
 
 ## 2026-12-16: What's new page (merged, PR #61)

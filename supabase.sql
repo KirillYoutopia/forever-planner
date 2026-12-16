@@ -2215,3 +2215,17 @@ begin
 end $$;
 revoke execute on function public.wcl_put(text, text, jsonb) from public;
 grant execute on function public.wcl_put(text, text, jsonb) to anon, authenticated;
+
+-- 2026-12-16: attunement checks on «Raids → Preparation». Which of the given quest ids each guild member has completed
+-- (from bnet_char_quests, the armory's completed-quest list; public game data). At most 100 ids per call.
+create or replace function public.quests_done(p_ids int[])
+returns jsonb language sql stable security definer set search_path = public as $$
+  select coalesce(jsonb_object_agg(c.char_slug, h.ids), '{}'::jsonb)
+  from bnet_char_quests c
+  cross join lateral (select jsonb_agg(x order by x) ids from (select (e #>> '{}')::int x from jsonb_array_elements(c.ids) e) q
+                      where x = any(p_ids[1:100])) h
+  where h.ids is not null
+    and (select data->'members' from docs where coll = 'guild' and id = 'roster') ? c.char_slug;
+$$;
+revoke execute on function public.quests_done(int[]) from public;
+grant execute on function public.quests_done(int[]) to anon, authenticated;

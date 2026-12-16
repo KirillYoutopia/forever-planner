@@ -1270,7 +1270,10 @@ select, .add input, .rtools input, .rf select, .rf input { border-radius: var(--
 .kstrip > div > span { display: block; font-size: 11px; color: var(--muted); }
 .kstrip b { display: block; font-size: 15px; line-height: 1.25; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 /* raid readiness + yesterday */
-#rd-ready .ok { color: var(--healer); } #rd-ready .late { color: var(--horde); }
+#rd-ready .ok, #rd-att .ok, #rd-cds .ok { color: var(--healer); }
+.wl-pull.no { opacity: .5; }
+.lk { border-top: 1px solid var(--line); padding: 12px 0; } .lk:first-of-type { border-top: 0; }
+.lk-raid { margin-top: 8px; } .lk-raid a { color: inherit; } .lk-raid .wl-pulls { margin-top: 4px; } #rd-ready .late { color: var(--horde); }
 #rd-ready td.reps { white-space: normal; text-align: left; min-width: 180px; font-size: 12px; color: var(--muted); }
 #yday.off { display: none; }
 /* What's new */
@@ -1423,6 +1426,7 @@ select, .add input, .rtools input, .rf select, .rf input { border-radius: var(--
   <nav class="vtabs" data-view="home guild" aria-label="Guild pages"><button type="button" data-act="nav" data-nav="home">Now</button><button type="button" data-act="nav" data-nav="guild">By day</button></nav>
   <nav class="vtabs" data-view="tavern bets" aria-label="Tavern pages"><button type="button" data-act="nav" data-nav="tavern">Duels and wallet</button><button type="button" data-act="nav" data-nav="bets">Bets</button></nav>
   <nav class="vtabs" data-view="calendar soon plan" aria-label="Plans pages"><button type="button" data-act="nav" data-nav="calendar">Session calendar</button><button type="button" data-act="nav" data-nav="soon">Coming up</button><button type="button" class="old" data-act="nav" data-nav="plan">Old planning</button></nav>
+  <nav class="vtabs" data-view="raids raidprep" aria-label="Raid pages"><button type="button" data-act="nav" data-nav="raids">Progress</button><button type="button" data-act="nav" data-nav="raidprep">Preparation</button></nav>
   <div id="note"></div>
 
   <section class="panel" aria-labelledby="h-news" data-view="news" hidden>
@@ -1692,14 +1696,20 @@ select, .add input, .rtools input, .rf select, .rf input { border-radius: var(--
   <section class="panel" aria-labelledby="h-raids" data-view="raids" hidden>
     <div class="panel-head"><h2 id="h-raids">Raids</h2><span class="cap">Progress from Warcraft Logs</span></div>
     <div class="rd-cd">
-      <h3>Until raids open</h3>
+      <h3 id="rd-cdh">Until raids open</h3>
       <div class="rd-num" id="rd-num"><span><b id="rd-d">--</b>days</span><span><b id="rd-h">--</b>hours</span><span><b id="rd-m">--</b>minutes</span><span><b id="rd-s">--</b>seconds</span></div>
       <div class="rd-done" id="rd-done" hidden>Raids are open</div>
       <p class="cd-sub" id="rd-sub"></p>
     </div>
     <div class="dcards" id="rd-cards"></div>
-    <div id="rd-ready"></div>
+    <div id="rd-cds"></div>
     <p class="gnote">Art for Onyxia's Lair and Hyjal Summit: Blizzard. Barrow Deeps, the new Forever raid: a screenshot from Wowhead's raid overview.</p>
+  </section>
+
+  <section class="panel" aria-labelledby="h-rprep" data-view="raidprep" hidden>
+    <div class="panel-head"><h2 id="h-rprep">Raid preparation</h2><span class="cap">Attunements, levels, gear</span></div>
+    <div id="rd-att"></div>
+    <div id="rd-ready"></div>
   </section>
 
   <section class="panel" aria-labelledby="h-dgwho" data-view="dungeons" hidden>
@@ -1941,7 +1951,7 @@ function render() {
   if (editing()) { dirty = true; return; }
   dirty = false;
   // one broken section (bad data) must not blank every section after it
-  for (const f of [renderNote, renderSize, renderComp, renderPoll, renderGrid, renderChars, renderCal, renderSheet, renderCharts, renderProfs, renderSoon, renderGuild, renderPvp, renderDgs, renderDg, renderCmp, renderStreamers, renderStats, renderRecipes, renderAh, renderRaidReady, renderRaidTiles, renderRaid, renderRaidHall, renderChanges, renderYday, renderOrderBadge, notifyCheck, renderMe, renderOnline, renderDr, renderWallet, renderBets, renderFame, syncFame, renderAdmin])
+  for (const f of [renderNote, renderSize, renderComp, renderPoll, renderGrid, renderChars, renderCal, renderSheet, renderCharts, renderProfs, renderSoon, renderGuild, renderPvp, renderDgs, renderDg, renderCmp, renderStreamers, renderStats, renderRecipes, renderAh, renderRaidReady, renderAttune, renderRaidTiles, renderRaidCds, renderRaid, renderRaidHall, renderChanges, renderYday, renderOrderBadge, notifyCheck, renderMe, renderOnline, renderDr, renderWallet, renderBets, renderFame, syncFame, renderAdmin])
     try { f(); } catch (e) { console.error(f.name, e); }
   $("#new-name").disabled = $("#add-btn").disabled = readOnly || offline || !auth?.admin;
   renderAuth();
@@ -3959,6 +3969,39 @@ function renderRaidReady() {
     }).join("")}</tbody></table></div>
     <p class="gnote">The forecast is an estimate: the character's pace over the last 7 days, scaled by a reference levelling time per level (Kivrus's calculator, no rested XP). Green: on track for the raid opening. The API has no Forever raid reputations yet, so every reputation from Honored up is shown.</p>`;
 }
+// Onyxia attunement (Horde chain; the guild is Horde). Completed quest ids come from quests_done (the armory's quest list,
+// refreshed by the hourly guild sync); the next step is "in the quest log" when its name is in gchars.q.log.
+const ONY_CHAIN = [[4903, "Warlord's Command"], [4941, "Eitrigg's Wisdom"], [4974, "For The Horde!"], [6566, "What the Wind Carries"],
+  [6567, "The Champion of the Horde"], [6568, "The Testament of Rexxar"], [6569, "Oculus Illusions"], [6570, "Emberstrife"],
+  [6582, "The Test of Skulls, Scryer"], [6583, "The Test of Skulls, Somnus"], [6584, "The Test of Skulls, Chronalis"], [6585, "The Test of Skulls, Axtroz"],
+  [6601, "Ascension"], [6602, "Blood of the Black Dragon Champion"]];
+const att = { d: null, busy: false, err: false };
+async function attLoad() {
+  if (att.busy || !dbRef?.call) return; att.busy = true;
+  try { att.d = await dbRef.call("quests_done", { p_ids: ONY_CHAIN.map(q => q[0]) }) || {}; att.err = false; } catch { att.err = true; }
+  att.busy = false; renderAttune();
+}
+function renderAttune() {
+  const box = $("#rd-att"); if (!box || view !== "raidprep") return;
+  if (!att.d) { if (!att.err) attLoad(); box.innerHTML = `<h3 class="sub">Onyxia attunement</h3><p class="empty">${att.err ? "Not available yet." : "Loading…"}</p>`; return; }
+  const mem = guild?.members || {}, own = {};
+  for (const p of players) for (const s of [p.char, ...altsOf(p)]) if (s) own[s] = p;
+  const slugs = [...new Set([...Object.keys(att.d), ...Object.keys(own).filter(s => mem[s]?.level >= 50)])].filter(s => mem[s]);
+  const rows = slugs.map(s => { const d = new Set(att.d[s] || []), next = ONY_CHAIN.find(q => !d.has(q[0]));
+    return { s, p: own[s], n: d.has(6602) ? ONY_CHAIN.length : ONY_CHAIN.filter(q => d.has(q[0])).length, next, log: next && (gchars[s]?.q?.log || []).includes(next[1]) }; })
+    .sort((a, b) => b.n - a.n || gName(a.s).localeCompare(gName(b.s)));
+  const N = ONY_CHAIN.length, done = rows.filter(r => r.n === N).length;
+  box.innerHTML = `<h3 class="sub">Onyxia attunement <span class="cap">${done} of ${rows.length} attuned</span></h3>${rows.length ? `<div class="scroll"><table class="ptab"><thead><tr><th>Character</th><th>Player</th><th>Level</th><th>Steps</th><th class="l">Next step</th></tr></thead><tbody>${
+    rows.map(r => `<tr><td><button type="button" class="glink" data-act="gchar" data-id="${esc(r.s)}">${esc(gName(r.s))}</button></td><td>${r.p ? esc(r.p.name) : `<span class="z">—</span>`}</td><td class="hk">${mem[r.s].level}</td>
+      <td class="hk">${r.n === N ? `<b class="ok">Attuned</b>` : `${r.n} / ${N}`}</td>
+      <td class="l">${r.next ? `${esc(r.next[1])}${r.log ? ` <span class="cap">· in the quest log</span>` : ""}` : ""}</td></tr>`).join("")}</tbody></table></div>` : `<p class="empty">No one has started it yet.</p>`}
+    <p class="gnote">From the armory's list of completed quests (updated hourly): the Horde chain from Warlord's Command (Lower Blackrock Spire) to Blood of the Black Dragon Champion. Shown: player characters level 50+ and anyone who has started it.</p>`;
+}
+// Weekly raid lockouts. Assumed: the reset is every Wednesday 05:00 CET (WoW Forever hasn't published it); the first lockout runs from the opening.
+const RESET_0 = Date.UTC(2026, 11, 16, 4, 0), WEEK = 7 * 864e5;
+const lockoutOf = t => t < RESET_0 ? 0 : Math.floor((t - RESET_0) / WEEK) + 1;
+const lockoutStart = i => i ? RESET_0 + (i - 1) * WEEK : RAIDS_AT;
+const nextReset = (t = Date.now()) => lockoutStart(lockoutOf(t) + 1);
 // Raids from Warcraft Logs (wlogs/{code}, written by scripts/wcl.py; lazy, see wantLazy). Everything here is per pull of a boss:
 // boss health left on wipes, deaths, DPS / HPS, interrupt casts, consumables (buffs matched by name in wcl.py), and per kill WCL's parse.
 let raidOpen = "";
@@ -3984,6 +4027,29 @@ function renderRaidTiles() {
     return `<${tag} class="dtile rd-tile${d.logs.length ? "" : " no"}"${d.logs.length ? ` href="#raid/${r.id}"` : ""}><span class="dart"><img src="${esc(r.art)}" alt="" loading="lazy" onerror="this.remove()"></span>
       <span class="dbody"><b class="dname">${esc(r.name)}</b><small>${r.size} players${n ? ` · ${n} bosses` : ""}</small>${body}</span></${tag}>`;
   }).join("");
+}
+function renderRaidCds() {
+  const el = $("#rd-cds"); if (!el || view !== "raids") return;
+  const raids = RAIDS.map(R => ({ R, ...raidData(R.name) })).filter(d => d.logs.length);
+  if (Date.now() < RAIDS_AT || !raids.length) { el.innerHTML = ""; return; }
+  const day = t => { const d = new Date(t); return `${d.getDate()} ${MON[d.getMonth()]}`; }, cur = lockoutOf(Date.now());
+  const firstKill = {}; for (const d of raids) for (const b of d.bosses) { const k = b.pulls.find(f => f.kill); if (k) firstKill[b.id] = lockoutOf(k.at); }
+  const cards = [];
+  for (let i = cur; i >= 0; i--) {
+    const from = lockoutStart(i), to = lockoutStart(i + 1);
+    const lines = raids.map(({ R, logs, bosses }) => {
+      const nights = logs.filter(r => r.start >= from && r.start < to).length;
+      if (!nights) return "";
+      const bs = bosses.map(b => ({ b, ps: b.pulls.filter(f => f.at >= from && f.at < to) })), killed = bs.filter(x => x.ps.some(f => f.kill));
+      const pulls = bs.reduce((a, x) => a + x.ps.length, 0), first = killed.filter(x => firstKill[x.b.id] === i).length;
+      return `<div class="lk-raid"><a href="#raid/${R.id}"><b>${esc(R.name)}</b></a> <span class="cap">${killed.length} / ${bosses.length} bosses · ${pulls} ${plural(pulls, "pull", "pulls", "pulls")} · ${nights} ${plural(nights, "night", "nights", "nights")}${first ? ` · <span class="ok">${first} first ${plural(first, "kill", "kills", "kills")}</span>` : ""}</span>
+        <div class="wl-pulls">${bs.map(({ b, ps }) => ps.some(f => f.kill) ? `<span class="wl-pull kill">${esc(b.n)}</span>`
+          : ps.length ? `<span class="wl-pull" title="${ps.length} ${plural(ps.length, "pull", "pulls", "pulls")}">${esc(b.n)} · ${Math.min(...ps.map(f => f.pct)).toFixed(0)}%</span>`
+          : `<span class="wl-pull no">${esc(b.n)}</span>`).join("")}</div></div>`;
+    }).join("");
+    cards.push(`<div class="lk"><b>Lockout ${i + 1}</b> <span class="cap">${day(from)} – ${day(to - 1)}${i === cur ? " · now" : ""}</span>${lines || `<p class="cap">No logged raids${i === cur ? " yet" : ""}.</p>`}</div>`);
+  }
+  el.innerHTML = `<h3 class="sub">Lockout by lockout</h3>${cards.join("")}<p class="gnote">Green: killed in that lockout; a percentage: the boss's health left on the best wipe; faded: not pulled. Only logged nights count. The weekly reset is assumed to be Wednesday 05:00 CET.</p>`;
 }
 function logCard(r) {
   const d = new Date(r.start), enc = [...new Set(r.fights.map(f => f.enc))], kills = new Set(r.fights.filter(f => f.kill).map(f => f.enc));
@@ -5885,7 +5951,7 @@ function wantLazy() { // big collections, fetched when a page that uses them ope
   if (["raids", "raid", "fame", "changes", "char"].includes(view)) dbRef?.want?.("wlogs");
 }
 // pages without their own menu item, by the item that holds them (merged pages are tabs: .vtabs)
-const NAV_TOP = { raid: "raids", dungeon: "dungeons", cmp: "char", guild: "home", bets: "tavern", soon: "calendar", plan: "calendar" };
+const NAV_TOP = { raid: "raids", raidprep: "raids", dungeon: "dungeons", cmp: "char", guild: "home", bets: "tavern", soon: "calendar", plan: "calendar" };
 function applyView() {
   wantLazy();
   document.querySelectorAll("[data-view]").forEach(el => { el.hidden = !el.dataset.view.split(" ").includes(view); });
@@ -5899,6 +5965,7 @@ function applyView() {
   if (view === "streamers") { stDrawn = ""; renderStreamers(); }
   if (view === "guild") renderGuild(); // the chart is sized from its container, which has no width while hidden
   if (view === "pvp") renderPvp();
+  if (view === "raidprep") renderAttune();
   if (view === "ah") { ahItemDrawn = ahDrawn = ""; renderAh(); } // the chart is sized from its container
   if (view === "admin") { adm.loaded = false; renderAdmin(); } // fresh numbers each time the page opens
 }
@@ -5923,7 +5990,7 @@ function setTheme(t) {
   document.querySelectorAll("[data-act=themecycle]").forEach(b => { b.setAttribute("aria-label", lbl); b.title = lbl; b.innerHTML = THEME_ICON[t || "auto"]; });
 }
 setTheme(document.documentElement.dataset.theme || "");
-const VIEWS = ["home", "char", "streamers", "ah", "news", "calendar", "soon", "guild", "recipes", "pvp", "dungeons", "raids", "raid", "stats", "tavern", "bets", "fame", "plan", "admin", "changes"];
+const VIEWS = ["home", "char", "streamers", "ah", "news", "calendar", "soon", "guild", "recipes", "pvp", "dungeons", "raids", "raidprep", "raid", "stats", "tavern", "bets", "fame", "plan", "admin", "changes"];
 function readHash() { // #view, or #char/<slug> for a character card
   const h = location.hash.slice(1), c = /^char\/(.+)$/.exec(h), dg = /^dg\/(.+)$/.exec(h), cm = /^cmp\/([^/]+)\/([^/]+)$/.exec(h), ah = /^ah\/(\d{1,9})$/.exec(h), rd = /^raid\/([a-z]+)$/.exec(h);
   if (ah) { view = "ah"; ahSel = +ah[1]; }
@@ -5954,8 +6021,13 @@ function tick() {
     $("#cd-m").textContent = pad2(Math.floor(s % 3600 / 60));
     $("#cd-s").textContent = pad2(s % 60);
   }
-  $("#rd-num").hidden = left <= 0; $("#rd-done").hidden = left > 0; // the big one on «Рейды»
-  if (left > 0) { const s = Math.floor(left / 1000);
+  const rl = left > 0 ? left : nextReset() - Date.now(); // the big one on «Рейды»: the opening, then the weekly reset
+  $("#rd-num").hidden = false; $("#rd-done").hidden = true;
+  if (left <= 0 && $("#rd-cdh").textContent !== "Until the weekly raid reset") {
+    $("#rd-cdh").textContent = "Until the weekly raid reset";
+    $("#rd-sub").textContent = `${new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }).format(new Date(nextReset()))} your time. Assumed: every Wednesday, 05:00 CET.`;
+  }
+  if (rl > 0) { const s = Math.floor(rl / 1000);
     $("#rd-d").textContent = Math.floor(s / 86400); $("#rd-h").textContent = pad2(Math.floor(s % 86400 / 3600));
     $("#rd-m").textContent = pad2(Math.floor(s % 3600 / 60)); $("#rd-s").textContent = pad2(s % 60); }
   document.querySelectorAll(".scd-r").forEach(x => { x.hidden = left <= 0; }); // raids open: only the Hardcore row stays
@@ -5975,7 +6047,8 @@ function tick() {
 function setLaunchNote() {
   let local = "";
   try { local = " Your time: " + new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit", timeZoneName: "short" }).format(new Date(RAIDS_AT)) + "."; } catch {}
-  $("#cd-launch-sub").textContent = $("#rd-sub").textContent = "December 10, 00:00 Central European Time (CET)." + local;
+  $("#cd-launch-sub").textContent = "December 10, 00:00 Central European Time (CET)." + local;
+  if (Date.now() < RAIDS_AT) $("#rd-sub").textContent = $("#cd-launch-sub").textContent; // after the opening tick() shows the reset there
 }
 
 /* ---------- boot ---------- */

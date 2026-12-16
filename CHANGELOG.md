@@ -4,6 +4,7 @@
 
 - Hall of Fame gets permanent entries from the raid logs: the guild's first kill of each boss (and on which pull), flawless kills with no deaths, each player's first raid boss kill, parses of 50+ (blue) and 75+ (purple), and a raid fully cleared. "Can be earned" shows how far each one is.
 - Character cards have a «Raids» tab: raid nights and attendance, boss kills, pulls, deaths, best and average parse, a per-boss table and every night with DPS/HPS, parse, item level, flask/elixir and food.
+- «Raids» has two tabs. Progress: a countdown to the weekly raid reset and a lockout-by-lockout view (what died, how far each other boss went, first kills). Preparation: the Onyxia attunement chain for every level 50+ character (steps done, the next step, whether it's in the quest log) and the old raid readiness table.
 
 ## 2026-12-16 (What's new)
 
