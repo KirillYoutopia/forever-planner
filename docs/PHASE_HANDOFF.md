@@ -1,6 +1,16 @@
 # Phase handoff
 
-## 2026-12-16: Raid Hall (branch `raid-hall`, on top of `raids-page`)
+## 2026-12-16: What's new page (branch `whats-new`)
+
+- `#changes` (view "changes", `renderChanges()`), logged-in only (menu item `#nav-changes` with a badge of entries new since
+  the last visit, localStorage `wf-seen-changes`; link in the account bar). Renders CHANGELOG.md fetched from the site itself,
+  so CHANGELOG.md is now user-facing: keep entries short and high-level, newest first, `## YYYY-MM-DD (title)` headings.
+- Data status: same sources / thresholds as the admin page (`ADM_SRC`), computed from loaded docs + `ah_totals(113)`; no new SQL.
+- CHANGELOG.md backfilled: 22 Oct, 23 Oct, 13–15 Nov (from git log) and 2 / 14–15 Dec (web-session work).
+- Checked in headless Chrome with a fake logged-in state (local only): #changes at 375 px, badge on #home, hidden when logged out.
+- The old Streamlit dashboard is the predecessor of this site (user, 2026-12-16): check it for raid ideas (memory: wow-guild-dashboard).
+
+## 2026-12-16: Raid Hall (merged, PR #60)
 
 - Built from the old Streamlit dashboard (private repo KirillYoutopia/wow-guild-dashboard, `streamlit_app.py` "Hall of Fame"):
   same 6 halls / 18 titles, period filter, runner-up. `rhStats()` / `renderRaidHall()`, section `#rhall` on view "fame";
@@ -9,7 +19,7 @@
   Lesson: on Windows kill the headless Chrome with `taskkill /T`, or a later run attaches to the old browser and shows a stale page.
 - Not done yet: permanent Hall of Fame entries from logs (first kill per boss, parse 95+), bets on boss kills, phase 3.
 
-## 2026-12-16: raid page (#raid/<id>), phase 2 of the raids plan
+## 2026-12-16: raid page (#raid/<id>), phase 2 of the raids plan (merged, PR #60; detailed data loaded live by the user)
 
 - **Plan agreed with the user:** (1) data: deaths, consumables, interrupts, ilvl per pull: done; (2) raid page: done;
   (3) individual raid progress (card tab «Raids»: parses per boss, DPS trend, ilvl, deaths, consumables): next;
