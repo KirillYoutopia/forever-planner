@@ -1,5 +1,20 @@
 # Phase handoff
 
+## 2026-12-16: raid page (#raid/<id>), phase 2 of the raids plan
+
+- **Plan agreed with the user:** (1) data: deaths, consumables, interrupts, ilvl per pull: done; (2) raid page: done;
+  (3) individual raid progress (card tab «Raids»: parses per boss, DPS trend, ilvl, deaths, consumables): next;
+  then Hall of Fame entries from logs (the user liked the old Hall of Fame in old.html as the base: ask what exactly),
+  and fun bets on boss kills. No auto-discovery of reports for now: the user (WCL name `youtopia`) asks to load logs by hand.
+- **Done (branch `raids-page`):** `wcl.py` `details()` / `add_details()` (+ selftest), `wlogs` lazy in store.js, `renderRaidTiles()`,
+  `renderRaid()`, `logCard()`. Fixed `plural()` calls with 2 forms ("undefined" on the live site).
+- **Checked:** headless Chrome via a small CDP script (playwright-cli is not installed): #raid/barrow at 375 and 1280 px,
+  #raids, #char, #home at 375 px: no console errors, no horizontal overflow at 375 px; data injected from a local fetch.
+- **WCL facts:** Interrupts table empty for Barrow Deeps; interrupt *casts* counted from the Casts table (Earth Shock excluded).
+  Consumables are buff names matched against `CONS` in wcl.py (classic-era list; Forever-only consumables missing).
+  combatantInfo has gear but no auras in these logs.
+- **Data load:** the detailed data needs the SQL file from this session (wcl_put with the secret read inside SQL), run by the user.
+
 ## 2026-12-15: Warcraft Logs on «Raids»
 
 - **Done (branch `wcl-logs`, merged to `main`):** `scripts/wcl.py` (+ `--selftest`), `.github/workflows/wcl.yml`

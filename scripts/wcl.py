@@ -38,8 +38,92 @@ def gql(tok, query, **var):
 
 Q = '''query($c: String!) { reportData { report(code: $c) {
   title startTime endTime owner { name } zone { id name encounters { id name } }
-  fights(killType: Encounters) { id name encounterID kill startTime endTime size fightPercentage }
+  fights(killType: Encounters) { id name encounterID kill startTime endTime size fightPercentage friendlyPlayers }
+  masterData { actors(type: "Player") { id name subType } }
   dps: rankings(playerMetric: dps) hps: rankings(playerMetric: hps) } } }'''
+
+
+# Per pull: deaths, damage, healing, casts (interrupt attempts, potions). Per player, over all pulls: buffs (consumables).
+QF = '''query($c: String!, $f: [Int]!) { reportData { report(code: $c) {
+  d: table(fightIDs: $f, dataType: Deaths) dm: table(fightIDs: $f, dataType: DamageDone)
+  h: table(fightIDs: $f, dataType: Healing) c: table(fightIDs: $f, dataType: Casts) } } }'''
+QB = '''query($c: String!, $f: [Int]!, $t: Int!) { reportData { report(code: $c) {
+  b: table(fightIDs: $f, dataType: Buffs, targetID: $t) } } }'''
+
+# Consumables by buff name (WCL doesn't tag them). shortcut: classic-era names only, extend when Forever adds its own.
+CONS = {
+    'flask': ['Flask of the Titans', 'Distilled Wisdom', 'Supreme Power', 'Chromatic Resistance', 'Flask of Petrification'],
+    'elixir': ['Elixir of the Mongoose', 'Elixir of the Giants', 'Elixir of Giants', 'Elixir of Brute Force', 'Greater Arcane Elixir',
+               'Arcane Elixir', 'Elixir of Shadow Power', 'Shadow Power', 'Greater Firepower', 'Fire Power', 'Frost Power',
+               'Elixir of Fortitude', 'Health II', 'Greater Armor', 'Elixir of Superior Defense', 'Elixir of Greater Defense',
+               'Greater Agility', 'Elixir of Agility', 'Elixir of the Sages', 'Greater Intellect', 'Mana Regeneration',
+               'Regeneration', 'Gift of Arthas', 'Elixir of Demonslaying', 'Elixir of Poison Resistance'],
+    'food': ['Well Fed', 'Increased Stamina', 'Increased Agility', 'Increased Intellect', 'Increased Spirit', 'Mana Regeneration (food)',
+             'Rumsey Rum Black Label', 'Gordok Green Grog', 'Nightfin Soup', 'Runn Tum Tuber Surprise', 'Dragonbreath Chili'],
+    'other': ['Winterfall Firewater', 'Spirit of Zanza', 'Swiftness of Zanza', 'Sheen of Zanza', 'Juju Power', 'Juju Might',
+              'Juju Flurry', 'Juju Guile', 'Juju Ember', 'Juju Chill', 'Juju Escape', 'Strike of the Scorpok', 'Rage of Ages',
+              'Spirit of the Boar', 'Infallible Mind', 'Spiritual Domination', 'Greater Stoneshield', 'Stoneshield', 'Fire Protection', 'Frost Protection',
+              'Nature Protection', 'Arcane Protection', 'Holy Protection', 'Free Action', 'Invulnerability', 'Fury of the Bogling'],
+}
+CONS_OF = {n: k for k, ns in CONS.items() for n in ns}
+POTION = re.compile(r'Potion|Healthstone|Restore Mana|Mighty Rage|Demonic Rune|Dark Rune')  # used potions show up as casts
+# Interrupt spells by cast name: attempts, not confirmed interrupts (Earth Shock left out: shamans also cast it for damage).
+KICKS = {'Kick', 'Pummel', 'Shield Bash', 'Counterspell', 'Silence', 'Feral Charge', 'Feral Charge - Bear', 'Wind Shear',
+         'Rebuke', 'Skull Bash', 'Spell Lock', 'Mind Freeze'}
+
+
+def details(tok, code, r):
+    """The extra WCL tables for every boss pull and every player in them."""
+    ids = [f['id'] for f in r['fights']]
+    per = {i: gql(tok, QF, c=code, f=[i])['reportData']['report'] for i in ids}
+    who = {p for f in r['fights'] for p in f.get('friendlyPlayers') or []}
+    buffs = {t: gql(tok, QB, c=code, f=ids, t=t)['reportData']['report']['b'] for t in sorted(who)} if ids else {}
+    return per, buffs
+
+
+def add_details(s, r, per, buffs):
+    """Adds to each pull: dead [[name, ms into the pull, killing ability]], dps / hps {name: per second},
+    int {name: interrupt casts}, c {name: [consumables]}; and to the report il {name: item level}, cls {name: class}."""
+    names = {a['id']: a['name'] for a in (r.get('masterData') or {}).get('actors') or []}
+    cls = {a['name']: a['subType'] for a in (r.get('masterData') or {}).get('actors') or []}
+    win = {f['id']: (f['startTime'], f['endTime']) for f in r['fights']}
+    il, seen = {}, set()
+    for f in s['fights']:
+        t = per.get(f['id']) or {}
+        sec = max(f['d'], 1) / 1000
+        inn = {names.get(i) for i in next((x.get('friendlyPlayers') or [] for x in r['fights'] if x['id'] == f['id']), [])} - {None}
+        seen |= inn
+        tab = lambda k: ((t.get(k) or {}).get('data') or {}).get('entries') or []
+        f['dead'] = [[e['name'], e['timestamp'] - win[f['id']][0], (e.get('killingBlow') or {}).get('name') or ''] for e in tab('d') if e.get('name') in inn]
+        f['dps'] = {e['name']: round(e['total'] / sec, 1) for e in tab('dm') if e.get('name') in inn and e.get('total')}
+        f['hps'] = {e['name']: round(e['total'] / sec, 1) for e in tab('h') if e.get('name') in inn and e.get('total')}
+        f['int'], f['c'] = {}, {}
+        for e in tab('c'):
+            if e.get('name') not in inn:
+                continue
+            k = sum(a['total'] for a in e.get('abilities') or [] if a['name'] in KICKS)
+            if k:
+                f['int'][e['name']] = k
+            pots = sorted({a['name'] for a in e.get('abilities') or [] if POTION.search(a['name'])})
+            if pots:
+                f['c'][e['name']] = pots
+            if e.get('itemLevel'):
+                il[e['name']] = max(il.get(e['name'], 0), e['itemLevel'])
+    for tid, b in buffs.items():
+        n = names.get(tid)
+        for a in ((b or {}).get('data') or {}).get('auras') or []:
+            if a['name'] not in CONS_OF:
+                continue
+            for f in s['fights']:
+                lo, hi = win[f['id']]
+                if n and any(x['startTime'] < hi and x['endTime'] > lo for x in a.get('bands') or []):
+                    lst = f['c'].setdefault(n, [])
+                    if a['name'] not in lst:
+                        lst.append(a['name'])
+    s['il'] = il
+    s['cls'] = {n: cls[n] for n in sorted(seen) if n in cls}
+    s['cons'] = {n: k for n, k in CONS_OF.items() if any(n in v for f in s['fights'] for v in f['c'].values())}
+    return s
 
 
 def shape(code, r):
@@ -72,6 +156,19 @@ def selftest():
          'hps': {'data': [{'fightID': 2, 'roles': {'healers': {'characters': [{'name': 'H', 'class': 'Priest', 'spec': 'Holy', 'amount': 300, 'rankPercent': 90}]}}}]}}
     s = shape('abcdefgh', r)
     assert s['fights'][0]['d'] == 30 and s['bosses'] == [[5, 'B']]
+    r['masterData'] = {'actors': [{'id': 1, 'name': 'A', 'subType': 'Mage'}, {'id': 2, 'name': 'H', 'subType': 'Priest'}]}
+    r['fights'][0]['friendlyPlayers'] = [1, 2]
+    per = {2: {'d': {'data': {'entries': [{'name': 'H', 'timestamp': 25, 'killingBlow': {'name': 'Cleave'}}, {'name': 'X', 'timestamp': 1}]}},
+               'dm': {'data': {'entries': [{'name': 'A', 'total': 300}]}}, 'h': {'data': {'entries': [{'name': 'H', 'total': 60}]}},
+               'c': {'data': {'entries': [{'name': 'A', 'itemLevel': 61, 'abilities': [{'name': 'Counterspell', 'total': 2},
+                                                                                         {'name': 'Major Mana Potion', 'total': 1}]}]}}}}
+    buffs = {1: {'data': {'auras': [{'name': 'Well Fed', 'bands': [{'startTime': 0, 'endTime': 15}]},
+                                    {'name': 'Arcane Intellect', 'bands': [{'startTime': 0, 'endTime': 99}]}]}},
+             2: {'data': {'auras': [{'name': 'Flask of the Titans', 'bands': [{'startTime': 41, 'endTime': 99}]}]}}}  # after the pull
+    f = add_details(s, r, per, buffs)['fights'][0]
+    assert f['dead'] == [['H', 15, 'Cleave']] and f['dps'] == {'A': 10000.0} and f['hps'] == {'H': 2000.0}, f  # 30 ms pull
+    assert f['int'] == {'A': 2} and f['c'] == {'A': ['Major Mana Potion', 'Well Fed']}, f
+    assert s['il'] == {'A': 61} and s['cls'] == {'A': 'Mage', 'H': 'Priest'} and s['cons'] == {'Well Fed': 'food'}, s
     assert s['fights'][0]['p'] == [['H', 'Priest', 'Holy', 'healers', 300, 90], ['A', 'Mage', 'Fire', 'dps', 10.0, 50]], s['fights'][0]['p']
     print('selftest ok')
 
@@ -111,8 +208,8 @@ def main():
         r = gql(tok, Q, c=c)['reportData']['report']
         if not r:
             print(c, 'not found (private or deleted)'); continue
-        out[c] = s = shape(c, r)
-        print(c, s['zone'], len(s['fights']), 'pulls,', sum(f['kill'] for f in s['fights']), 'kills')
+        out[c] = s = add_details(shape(c, r), r, *details(tok, c, r))
+        print(c, s['zone'], len(s['fights']), 'pulls,', sum(f['kill'] for f in s['fights']), 'kills,', len(json.dumps(s)) // 1024, 'KB')
         if not a.out:
             rpc('wcl_put', {'p_secret': secret, 'p_code': c, 'p_data': s})
     if a.out:

@@ -36,7 +36,7 @@
     });
 
     // Big collections only some pages need (gcat ~1.2 MB, wchars ~0.5 MB): loaded on the first want(coll), then kept live like the rest.
-    const LAZY = ["gcat", "gtalents", "wchars"], wanted = new Set();
+    const LAZY = ["gcat", "gtalents", "wchars", "wlogs"], wanted = new Set();
     const skip = c => LAZY.includes(c) && !wanted.has(c);
     async function loadAll() {
       const off = LAZY.filter(skip);
