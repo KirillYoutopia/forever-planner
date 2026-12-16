@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-16 (streamers' raids, PUGs folded)
+
+- Streamers and friends: each card shows their raids from Warcraft Logs (bosses killed per raid and the best average parse), and their character card gets a «Raids» tab: every boss with kills, best parse, best DPS/HPS and fastest kill, plus their latest logs.
+- Raid page: only guild members are listed by default; PUGs are folded under "Show N PUGs".
+
 ## 2026-12-16 (3D for streamers and friends)
 
 - Streamers and friends get the same 3D model on their card as guild characters, instead of a static picture.

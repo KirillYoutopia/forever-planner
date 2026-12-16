@@ -329,7 +329,7 @@ begin
 end $$;
 drop trigger if exists docs_history on public.docs;
 create trigger docs_history before update or delete on public.docs
-  for each row when (old.coll not in ('guild', 'glevels', 'gchars', 'grecipes', 'gcat', 'gzones', 'news', 'wchars', 'gtalents', 'wlogs'))  -- synced rows (Blizzard, Wowhead): nothing to undo there
+  for each row when (old.coll not in ('guild', 'glevels', 'gchars', 'grecipes', 'gcat', 'gzones', 'news', 'wchars', 'gtalents', 'wlogs', 'wranks'))  -- synced rows (Blizzard, Wowhead): nothing to undo there
   execute function public.docs_keep_history();
 
 -- Live sync
@@ -2257,3 +2257,20 @@ returns jsonb language sql stable security definer set search_path = public as $
 $$;
 revoke execute on function public.quests_done(int[]) from public;
 grant execute on function public.quests_done(int[]) to anon, authenticated;
+
+-- 2026-12-16: streamers and friends on Warcraft Logs (scripts/wcl.py --watch, Forever API): per watched character its raid
+-- rankings and latest reports, as docs wranks/{region.slug} (the wchars id). Read-only for the page; written only here.
+create or replace function public.wcl_char_put(p_secret text, p_id text, p_data jsonb)
+returns void language plpgsql security definer set search_path = public as $$
+declare sec text;
+begin
+  select v into sec from bnet_config where k = 'ah_secret';
+  if coalesce(sec, '') = '' or length(sec) < 24 or p_secret is distinct from sec then raise exception 'denied'; end if;
+  if p_id !~ '^(eu|us|kr|tw)\.[^/\s]{1,80}$' or not exists (select 1 from docs where coll = 'wchars' and id = p_id)
+     or jsonb_typeof(p_data) <> 'object' or jsonb_typeof(p_data->'z') <> 'object' or pg_column_size(p_data) > 50000 then raise exception 'bad data'; end if;
+  insert into docs (coll, id, data) values ('wranks', p_id, p_data)
+  on conflict (coll, id) do update set data = excluded.data, updated_at = now()
+  where docs.data - 'at' is distinct from excluded.data - 'at';
+end $$;
+revoke execute on function public.wcl_char_put(text, text, jsonb) from public;
+grant execute on function public.wcl_char_put(text, text, jsonb) to anon, authenticated;

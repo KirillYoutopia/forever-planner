@@ -3,11 +3,12 @@
     py scripts/wcl.py --env ..\\wow-guild-backend\\.env JtmKz4H38xqfGcWZ      # add / refresh one report
     py scripts/wcl.py                                                        # refresh every stored report
     py scripts/wcl.py --out x.json CODE                                      # only print, no Supabase write
+    py scripts/wcl.py --watch                                                # streamers and friends: raid rankings per character
 
 A report is stored as docs wlogs/{code} through wcl_put (supabase.sql, guarded by AH_SECRET): fights, wipe percentages,
 and per kill each player's DPS (HPS for healers) with the WCL parse. Raw events are never stored.
 WoW Forever reports are read through www.warcraftlogs.com: forever.warcraftlogs.com's API refuses keys that are not
-opted into its new rate limits. Credentials: WCL_CLIENT_ID / WCL_CLIENT_SECRET (+ AH_SECRET) from the environment or --env.
+opted into its new rate limits, so --watch (character lookups, which only the Forever API has) uses WCLF; the key is opted in since 2026-12-16. Credentials: WCL_CLIENT_ID / WCL_CLIENT_SECRET (+ AH_SECRET) from the environment or --env.
 """
 import argparse, base64, json, os, re, sys, time, urllib.request
 
@@ -15,19 +16,20 @@ sys.path.insert(0, os.path.dirname(__file__))
 from ah import setting, rpc  # same .env reading and Supabase RPC as the auction job
 
 WCL = 'https://www.warcraftlogs.com'
+WCLF = 'https://forever.warcraftlogs.com'
 CODE = re.compile(r'^[A-Za-z0-9]{8,32}$')
 ROLES = ('tanks', 'healers', 'dps')
 
 
-def token(cid, sec):
+def token(cid, sec, host=WCL):
     auth = base64.b64encode(f'{cid}:{sec}'.encode()).decode()
-    req = urllib.request.Request(WCL + '/oauth/token', data=b'grant_type=client_credentials', headers={'Authorization': 'Basic ' + auth})
+    req = urllib.request.Request(host + '/oauth/token', data=b'grant_type=client_credentials', headers={'Authorization': 'Basic ' + auth})
     with urllib.request.urlopen(req, timeout=30) as r:
         return json.load(r)['access_token']
 
 
-def gql(tok, query, **var):
-    req = urllib.request.Request(WCL + '/api/v2/client', data=json.dumps({'query': query, 'variables': var}).encode(),
+def gql(tok, query, host=WCL, **var):
+    req = urllib.request.Request(host + '/api/v2/client', data=json.dumps({'query': query, 'variables': var}).encode(),
                                  headers={'Authorization': 'Bearer ' + tok, 'Content-Type': 'application/json'})
     with urllib.request.urlopen(req, timeout=60) as r:
         d = json.load(r)
@@ -170,17 +172,83 @@ def selftest():
     assert f['int'] == {'A': 2} and f['c'] == {'A': ['Major Mana Potion', 'Well Fed']}, f
     assert s['il'] == {'A': 61} and s['cls'] == {'A': 'Mage', 'H': 'Priest'} and s['cons'] == {'Well Fed': 'food'}, s
     assert s['fights'][0]['p'] == [['H', 'Priest', 'Holy', 'healers', 300, 90], ['A', 'Mage', 'Fire', 'dps', 10.0, 50]], s['fights'][0]['p']
+    k = lambda n, p: {'encounter': {'name': n}, 'totalKills': 1 if p else 0, 'rankPercent': p, 'fastestKill': 1000, 'bestAmount': 5}
+    w = wshape({'id': 7, 'classID': 5, 'z3003dps': {'bestPerformanceAverage': 20, 'rankings': [k('A', 20), k('B', None)]},
+                'z3003hps': {'bestPerformanceAverage': 80, 'medianPerformanceAverage': 70, 'rankings': [k('A', 80), k('B', None)]},
+                'z3001dps': {'rankings': [k('O', None)]}, 'recentReports': {'data': [{'code': 'x', 'title': 'T', 'startTime': 3, 'zone': {'id': 3003}}]}})
+    assert w['z'] == {'Barrow Deeps': {'m': 'hps', 'best': 80, 'med': 70, 'b': [['A', 1, 80, 1000, 5], ['B', 0, None, 1000, 5]]}}, w['z']  # healer: HPS wins, Onyxia: no kill
+    assert w['rep'] == [['x', 'T', 'Barrow Deeps', 3]], w['rep']
     print('selftest ok')
 
 
-def stored():
-    """Codes already on the site (anon can read docs)."""
+def docs(coll, select='id'):
+    """Rows of one collection on the site (anon can read docs)."""
     cfg = open(os.path.join(os.path.dirname(__file__), '..', 'config.js'), encoding='utf-8').read()
     url = re.search(r'supabaseUrl:\s*"([^"]+)"', cfg).group(1)
     key = re.search(r'supabaseAnonKey:\s*"([^"]+)"', cfg).group(1)
-    req = urllib.request.Request(url + '/rest/v1/docs?coll=eq.wlogs&select=id', headers={'apikey': key, 'Authorization': 'Bearer ' + key})
+    req = urllib.request.Request(f'{url}/rest/v1/docs?coll=eq.{coll}&select={select}', headers={'apikey': key, 'Authorization': 'Bearer ' + key})
     with urllib.request.urlopen(req, timeout=30) as r:
-        return [d['id'] for d in json.load(r)]
+        return json.load(r)
+
+
+def stored():
+    """Codes already on the site."""
+    return [d['id'] for d in docs('wlogs')]
+
+
+# Streamers and friends (wchars): what WCL knows about each one. Per raid zone, by DPS and by HPS (the page shows the
+# metric with the better average, so healers read right): per boss kills, best parse, fastest kill; and the latest reports.
+ZONES = {3001: "Onyxia's Lair", 3002: 'Hyjal Summit', 3003: 'Barrow Deeps'}  # WCL Forever zone ids (worldData.zones)
+HEAL = {2, 5, 7, 11}  # Blizzard class ids that can heal (paladin, priest, shaman, druid): only they are also asked by HPS
+# Every zoneRankings costs ~4 of WCL's 250 "database" points an hour, so a run may stop early; the next one starts with the oldest.
+QW = lambda heal: ('query($n: String!, $r: String!) { characterData { character(name: $n, serverSlug: "pvp", serverRegion: $r) { id classID ' + ' '.join(
+    f'z{z}{m}: zoneRankings(zoneID: {z}, metric: {m})' for z in ZONES for m in (('dps', 'hps') if heal else ('dps',))) +
+    ' recentReports(limit: 10) { data { code title startTime zone { id } } } } } }')
+
+
+def wshape(c):
+    """WCL character -> wranks/{id}: {at, wid, cls, z: {zone: {m, best, med, b: [[boss, kills, best %, fastest ms, best per second]]}},
+    rep: [[code, title, zone, start]]}. Zones with no kill are left out."""
+    z = {}
+    for zid, zn in ZONES.items():
+        best = None
+        for m in ('dps', 'hps'):
+            r = c.get(f'z{zid}{m}') or {}
+            b = [[x['encounter']['name'], x.get('totalKills') or 0, None if x.get('rankPercent') is None else round(x['rankPercent'], 1),
+                  x.get('fastestKill') or 0, round(x.get('bestAmount') or 0, 1)] for x in r.get('rankings') or []]
+            if not any(x[1] for x in b):
+                continue
+            row = {'m': m, 'best': round(r['bestPerformanceAverage'], 1) if r.get('bestPerformanceAverage') is not None else None,
+                   'med': round(r['medianPerformanceAverage'], 1) if r.get('medianPerformanceAverage') is not None else None, 'b': b}
+            if best is None or (row['best'] or 0) > (best['best'] or 0):
+                best = row
+        if best:
+            z[zn] = best
+    rep = [[x['code'], x['title'], ZONES.get((x.get('zone') or {}).get('id'), ''), x['startTime']] for x in (c.get('recentReports') or {}).get('data') or []]
+    return {'at': int(time.time() * 1000), 'wid': c['id'], 'cls': c.get('classID'), 'z': z, 'rep': rep}
+
+
+def watch(tok, secret, out):
+    done = {d['id']: d.get('at') or 0 for d in docs('wranks', 'id,at:data->at')}
+    for d in sorted(docs('wchars', 'id,name:data->name,surname:data->surname,region:data->region,deleted:data->deleted,cls:data->cls'),
+                    key=lambda d: done.get(d['id'], 0)):
+        if d.get('deleted') or not d.get('name'):
+            continue
+        name = f"{d['name']} {d['surname']}".strip() if d.get('surname') else d['name']
+        try:
+            c = gql(tok, QW(int(d.get('cls') or 0) in HEAL), host=WCLF, n=name, r=d.get('region') or d['id'].split('.')[0])['characterData']['character']
+        except SystemExit as e:
+            if 'points' not in str(e):
+                raise
+            print('WCL hourly limit reached; the rest next run'); break
+        if not c:
+            print(d['id'], 'not on Warcraft Logs'); continue
+        s = wshape(c)
+        print(d['id'], ', '.join(f"{k} {sum(1 for b in v['b'] if b[1])}/{len(v['b'])}" for k, v in s['z'].items()) or 'no kills', '·', len(s['rep']), 'reports')
+        if out is not None:
+            out[d['id']] = s
+        else:
+            rpc('wcl_char_put', {'p_secret': secret, 'p_id': d['id'], 'p_data': s})
 
 
 def main():
@@ -188,10 +256,20 @@ def main():
     ap.add_argument('codes', nargs='*', help='report codes or links; none = refresh every stored report')
     ap.add_argument('--env', help='.env file with the credentials (local runs)')
     ap.add_argument('--out', help='write the summaries to this JSON file instead of Supabase')
+    ap.add_argument('--watch', action='store_true', help='streamers and friends: raid rankings per character (Forever API)')
     ap.add_argument('--selftest', action='store_true')
     a = ap.parse_args()
     if a.selftest:
         return selftest()
+    if a.watch:
+        secret = None if a.out else setting('AH_SECRET', a.env)
+        if not a.out and not secret:
+            sys.exit('AH_SECRET is not set')
+        out = {} if a.out else None
+        watch(token(setting('WCL_CLIENT_ID', a.env), setting('WCL_CLIENT_SECRET', a.env), WCLF), secret, out)
+        if a.out:
+            json.dump(out, open(a.out, 'w', encoding='utf-8'), ensure_ascii=False)
+        return
     codes = [re.sub(r'.*/reports/', '', c).split('#')[0].split('?')[0].strip('/') for c in ' '.join(a.codes).replace(',', ' ').split()]
     bad = [c for c in codes if not CODE.match(c)]
     if bad:

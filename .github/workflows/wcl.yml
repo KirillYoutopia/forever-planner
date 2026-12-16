@@ -7,6 +7,10 @@ on:
       codes:
         description: 'Report codes or links, separated by spaces (empty = refresh the stored ones)'
         required: false
+      watch:
+        description: 'Also refresh streamers and friends (raid rankings per character)'
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
@@ -19,8 +23,15 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: python3 scripts/wcl.py $CODES
+        if: ${{ !inputs.watch || inputs.codes != '' }}
         env:
           CODES: ${{ inputs.codes }}
+          WCL_CLIENT_ID: ${{ secrets.WCL_CLIENT_ID }}
+          WCL_CLIENT_SECRET: ${{ secrets.WCL_CLIENT_SECRET }}
+          AH_SECRET: ${{ secrets.AH_SECRET }}
+      - run: python3 scripts/wcl.py --watch
+        if: ${{ inputs.watch }}
+        env:
           WCL_CLIENT_ID: ${{ secrets.WCL_CLIENT_ID }}
           WCL_CLIENT_SECRET: ${{ secrets.WCL_CLIENT_SECRET }}
           AH_SECRET: ${{ secrets.AH_SECRET }}
