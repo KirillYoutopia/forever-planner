@@ -1272,6 +1272,29 @@ select, .add input, .rtools input, .rf select, .rf input { border-radius: var(--
 /* raid readiness + yesterday */
 #rd-ready .ok, #rd-att .ok, #rd-cds .ok { color: var(--healer); }
 .wl-pull.no { opacity: .5; }
+/* Overview (#overview): the old DAWG dashboard's guild page, on this guild's data */
+.ovgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr)); gap: 12px; margin-top: 14px; }
+.ovc { border: 1px solid var(--line); border-radius: var(--radius-md); padding: 12px 14px; min-width: 0; }
+.ovc h3 { margin: 0 0 10px; font-size: 14px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.ovc h3 label { font-size: 12px; font-weight: 500; color: var(--muted); display: flex; gap: 6px; align-items: center; }
+.hbar { display: grid; grid-template-columns: 96px 1fr 44px; gap: 8px; align-items: center; font-size: 13px; margin: 4px 0; }
+.hbar i { display: block; height: 10px; border-radius: 5px; background: var(--c, var(--bar)); width: var(--w); min-width: 2px; box-shadow: inset 0 0 0 1px var(--line); } /* the outline keeps white (Priest) visible on light */
+.hbar b { text-align: right; font-variant-numeric: tabular-nums; }
+.vbars { display: flex; align-items: flex-end; gap: 6px; height: 120px; }
+.vbars div { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; font-size: 11px; color: var(--muted); gap: 4px; }
+.vbars i { width: 100%; background: var(--bar); border-radius: 4px 4px 0 0; height: var(--h); min-height: 2px; }
+.vbars b { color: var(--fg); font-size: 12px; }
+.ovlog { list-style: none; margin: 0; padding: 0; font-size: 13px; } .ovlog li { display: flex; gap: 8px; padding: 3px 0; align-items: center; }
+.ovlog .in b { color: var(--healer); } .ovlog .out b { color: var(--horde); } .ovlog span { color: var(--muted); min-width: 46px; }
+.journey { display: flex; gap: 10px; overflow-x: auto; padding: 10px 2px 12px; align-items: flex-start; }
+.jn { flex: none; min-width: 150px; max-width: 200px; border: 1px solid var(--line); border-radius: var(--radius-md); padding: 8px 10px; font-size: 12px; position: relative; }
+.jn::before { content: ""; position: absolute; top: -6px; left: 12px; width: 10px; height: 10px; border-radius: 50%; background: var(--healer); }
+.jn.ms { border-color: var(--accent); } .jn.ms::before { background: var(--accent); transform: rotate(45deg); border-radius: 2px; }
+.jn.fut { opacity: .6; border-style: dashed; } .jn.fut::before { background: var(--muted); }
+.jn small { color: var(--muted); display: block; } .jn b { display: block; margin: 2px 0; } .jn .jr { margin-top: 6px; font-weight: 600; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+.heat { border-collapse: separate; border-spacing: 2px; font-size: 10px; width: auto; } .heat th { color: var(--muted); font-weight: 500; padding: 0 2px; text-align: right; }
+.heat td { width: 20px; height: 20px; text-align: center; border-radius: 3px; background: color-mix(in srgb, var(--accent) calc(var(--p) * 1%), var(--line)); color: var(--fg); }
+.lkc svg { width: 100%; height: auto; display: block; } .lkc text { font-size: 11px; fill: var(--muted); } .lkc .grid { stroke: var(--line); } .lkc .cd { stroke: var(--muted); stroke-dasharray: 3 4; }
 .lk { border-top: 1px solid var(--line); padding: 12px 0; } .lk:first-of-type { border-top: 0; }
 .lk-raid { margin-top: 8px; } .lk-raid a { color: inherit; } .lk-raid .wl-pulls { margin-top: 4px; } #rd-ready .late { color: var(--horde); }
 #rd-ready td.reps { white-space: normal; text-align: left; min-width: 180px; font-size: 12px; color: var(--muted); }
@@ -1396,6 +1419,7 @@ select, .add input, .rtools input, .rf select, .rf input { border-radius: var(--
   <div class="side-brand"><div><div class="eyebrow">WoW Forever guild</div><b>Kute Expats</b></div><button type="button" class="thm" data-act="themecycle" aria-label="Theme: Auto" title="Theme: Auto"></button></div>
   <a class="side-cd" href="#soon" title="Countdown and roadmap"><span class="scd-r">Raids in</span><b class="scd-r" id="scd-r">--</b><span>Hardcore in</span><b id="scd-h">--</b></a>
   <button type="button" class="tb" data-act="nav" data-nav="home" aria-pressed="true">Guild</button>
+  <button type="button" data-act="nav" data-nav="overview" aria-pressed="false">Overview</button>
   <button type="button" data-act="nav" data-nav="fame" aria-pressed="false">Hall of Fame</button>
   <div class="ng">Players</div>
   <button type="button" class="tb" data-act="nav" data-nav="char" aria-pressed="false">Characters</button>
@@ -1702,8 +1726,14 @@ select, .add input, .rtools input, .rf select, .rf input { border-radius: var(--
       <p class="cd-sub" id="rd-sub"></p>
     </div>
     <div class="dcards" id="rd-cards"></div>
+    <div id="rd-lkc"></div>
     <div id="rd-cds"></div>
     <p class="gnote">Art for Onyxia's Lair and Hyjal Summit: Blizzard. Barrow Deeps, the new Forever raid: a screenshot from Wowhead's raid overview.</p>
+  </section>
+
+  <section class="panel" aria-labelledby="h-ov" data-view="overview" hidden>
+    <div class="panel-head"><h2 id="h-ov">Guild overview</h2><span class="cap" id="ov-cap"></span></div>
+    <div id="ov-box"></div>
   </section>
 
   <section class="panel" aria-labelledby="h-rprep" data-view="raidprep" hidden>
@@ -1951,7 +1981,7 @@ function render() {
   if (editing()) { dirty = true; return; }
   dirty = false;
   // one broken section (bad data) must not blank every section after it
-  for (const f of [renderNote, renderSize, renderComp, renderPoll, renderGrid, renderChars, renderCal, renderSheet, renderCharts, renderProfs, renderSoon, renderGuild, renderPvp, renderDgs, renderDg, renderCmp, renderStreamers, renderStats, renderRecipes, renderAh, renderRaidReady, renderAttune, renderRaidTiles, renderRaidCds, renderRaid, renderRaidHall, renderChanges, renderYday, renderOrderBadge, notifyCheck, renderMe, renderOnline, renderDr, renderWallet, renderBets, renderFame, syncFame, renderAdmin])
+  for (const f of [renderNote, renderSize, renderComp, renderPoll, renderGrid, renderChars, renderCal, renderSheet, renderCharts, renderProfs, renderSoon, renderGuild, renderPvp, renderDgs, renderDg, renderCmp, renderStreamers, renderStats, renderRecipes, renderAh, renderRaidReady, renderAttune, renderRaidTiles, renderRaidCds, renderOverview, renderRaid, renderRaidHall, renderChanges, renderYday, renderOrderBadge, notifyCheck, renderMe, renderOnline, renderDr, renderWallet, renderBets, renderFame, syncFame, renderAdmin])
     try { f(); } catch (e) { console.error(f.name, e); }
   $("#new-name").disabled = $("#add-btn").disabled = readOnly || offline || !auth?.admin;
   renderAuth();
@@ -3070,6 +3100,8 @@ document.addEventListener("click", e => {
   else if (act === "ahmore") { ahLimit += 200; renderAh(); }
   else if (act === "ahitem") { ahSel = +id; try { history.replaceState(null, "", "#ah/" + ahSel); } catch {} renderAh(); $("#ah-item").scrollIntoView({ block: "start", behavior: "smooth" }); }
   else if (act === "ahclose") { ahSel = 0; try { history.replaceState(null, "", "#ah"); } catch {} renderAh(); }
+  else if (act === "ovtab") { ovTab = b.dataset.v; renderOverview(); }
+  else if (act === "ovmax") { ovMax = !ovMax; renderOverview(); }
   else if (act === "rdpug") { rdPugs = !rdPugs; render(); }
   else if (act === "ahmode") { ahMode = b.dataset.v === "d" ? "d" : "h"; renderAh(); }
   else if (act === "nav" && b.dataset.nav === "char") { menu(false); openCard(gOpen || cardDefault()); }
@@ -4003,6 +4035,129 @@ const RESET_0 = Date.UTC(2026, 11, 16, 4, 0), WEEK = 7 * 864e5;
 const lockoutOf = t => t < RESET_0 ? 0 : Math.floor((t - RESET_0) / WEEK) + 1;
 const lockoutStart = i => i ? RESET_0 + (i - 1) * WEEK : RAIDS_AT;
 const nextReset = (t = Date.now()) => lockoutStart(lockoutOf(t) + 1);
+// Overview (#overview): the old DAWG dashboard's guild page (tiles, breakdowns, guild size, recent changes) on this guild's
+// data, plus the Streamlit dashboard's Guild Journey (milestones and first kills). Added beside the existing pages, not replacing them.
+let ovMax = false, ovTab = "overview";
+function guildJourney() {
+  const kills = {}; // day -> raid -> [bosses first killed that day]
+  for (const R of RAIDS) for (const b of raidData(R.name).bosses) { const k = b.pulls.find(f => f.kill); if (k) { const d = parisDay(k.at); ((kills[d] ??= {})[R.name] ??= []).push(b.n); } }
+  const fmt = t => { const d = new Date(t); return `${d.getDate()} ${MON[d.getMonth()]} ${d.getFullYear()}`; }, now = Date.now();
+  const nodes = [{ t: LAUNCH_AT, ms: "Launch" }, { t: RAIDS_AT, ms: "Raids open" }, { t: HC_AT, ms: "Hardcore (guess)" },
+    ...Object.entries(kills).map(([d, rs]) => ({ t: Date.parse(d + "T12:00:00Z"), rs }))].sort((a, b) => a.t - b.t);
+  const i = nodes.findIndex(n => n.t > now); nodes.splice(i < 0 ? nodes.length : i, 0, { t: now, ms: "Now", now: true });
+  return `<h3 class="sub">Guild journey</h3><div class="journey">${nodes.map(n => n.rs
+    ? `<div class="jn"><small>${fmt(n.t)}</small>${Object.entries(n.rs).map(([r, bs]) => `<div class="jr">${esc(r)}</div>${bs.map(b => `<div>✓ ${esc(b)}</div>`).join("")}`).join("")}</div>`
+    : `<div class="jn ms${n.t > now ? " fut" : ""}"><b>${n.ms}</b><small>${n.now ? "today" : fmt(n.t)}</small></div>`).join("")}</div>
+    <p class="gnote">Milestones and the guild's first kill of each boss (from the raid logs). The Hardcore date is a guess.</p>`;
+}
+function renderOverview() {
+  const el = $("#ov-box"); if (!el || view !== "overview") return;
+  const g = guildData(), mem = g.mem, all = Object.keys(mem);
+  if (!all.length) { el.innerHTML = `<p class="empty">${got.has("guild") ? "No data yet." : "Loading…"}</p>`; return; }
+  $("#ov-cap").textContent = guild?.at ? `Roster synced ${new Date(guild.at).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}` : "";
+  const max = all.filter(s => +mem[s].level >= 60), pick = ovMax ? max : all, now = Date.now();
+  const il = max.map(s => +gchars[s]?.ilvl).filter(v => v > 0), prof = all.filter(s => gchars[s]);
+  const active = prof.filter(s => +gchars[s].login > now - 14 * 864e5).length;
+  const tiles = cTiles([["Members", fmtN(all.length)], ["Level 60", `${max.length} · ${Math.round(max.length / all.length * 100)}%`],
+    ["Average item level", il.length ? Math.round(il.reduce((a, b) => a + b, 0) / il.length) + ` <small class="cap">level 60</small>` : "—"],
+    ["Online in 14 days", `${active} <small class="cap">of ${prof.length} level 10+</small>`]]);
+  const bars = (rows, total) => rows.map(([n, v, c]) => `<div class="hbar"><span>${esc(n)}</span><i style="--w:${Math.round(v / Math.max(1, total) * 100)}%${c ? `;--c:${c}` : ""}"></i><b>${v}</b></div>`).join("");
+  const count = f => { const m = {}; for (const s of pick) { const k = f(s); if (k) m[k] = (m[k] || 0) + 1; } return Object.entries(m).sort((a, b) => b[1] - a[1]); };
+  const cls = count(s => BCLS[+mem[s].cls]), race = count(s => BRACE[+mem[s].race]);
+  const top = rows => Math.max(1, ...rows.map(r => r[1]));
+  const br = [[1, 9], [10, 19], [20, 29], [30, 39], [40, 49], [50, 59], [60, 60]].map(([a, b]) => [a === b ? `${a}` : `${a}–${b}`, all.filter(s => +mem[s].level >= a && +mem[s].level <= b).length]);
+  const bm = Math.max(1, ...br.map(x => x[1]));
+  const gen = { MALE: 0, FEMALE: 0 }; for (const s of pick) { const x = gchars[s]?.gender; if (x in gen) gen[x]++; }
+  const days = g.days, n = days.map(d => Object.keys(d.lv).length), ev = [];
+  for (let i = 1; i < days.length; i++) { const a = days[i - 1].lv, b = days[i].lv;
+    for (const s of Object.keys(b)) if (!(s in a)) ev.push([i, s, 1]); for (const s of Object.keys(a)) if (!(s in b)) ev.push([i, s, -1]); }
+  const Wd = Math.max(280, Math.round((el.clientWidth || 700) / (el.clientWidth > 700 ? 2 : 1)) - 40), nt = niceTop(Math.max(...n, 1) * 1.1);
+  const size = days.length > 1 ? lineChart("ov-size", days, [{ slug: "n", name: "Members", color: "var(--accent)", pts: n.map((lv, i) => ({ i, lv })) }],
+    { W: Wd, H: 170, lo: 0, hi: nt.hi, step: nt.step, label: "Guild members by day" }) : `<p class="empty">Needs two days of snapshots.</p>`;
+  const nm = s => mem[s] ? g.name(s) : s.split("-").map(w => w[0].toUpperCase() + w.slice(1)).join(" ");
+  const log = [...ev].reverse().slice(0, 8).map(([i, s, k]) => `<li class="${k > 0 ? "in" : "out"}"><span>${dayShort(days[i].id)}</span><b>${k > 0 ? "+" : "−"}</b>${mem[s] ? gChip(s) : esc(nm(s))}<small class="cap">${k > 0 ? "joined" : "left"}</small></li>`).join("");
+  const tabs = `<div class="cc-tabs"><div class="seg" role="group" aria-label="Overview section">${[["overview", "Overview"], ["activity", "Activity"], ["health", "Health"], ["gear", "Gear"]].map(([v, t]) =>
+    `<button type="button" data-act="ovtab" data-v="${v}" aria-pressed="${ovTab === v}">${t}</button>`).join("")}</div></div>`;
+  if (ovTab !== "overview") { el.innerHTML = tiles + tabs + (ovTab === "activity" ? ovActivity(g, prof) : ovTab === "health" ? ovHealth(g, ev, max) : ovGear(g, max)); return; }
+  el.innerHTML = tiles + tabs + `<div class="ovgrid">
+    <div class="ovc"><h3>Classes <label><input type="checkbox" data-act="ovmax"${ovMax ? " checked" : ""}> Level 60 only</label></h3>${bars(cls.map(([k, v]) => [k, v, CLS[k]?.color]), top(cls))}</div>
+    <div class="ovc"><h3>Races</h3>${bars(race, top(race))}</div>
+    <div class="ovc"><h3>Level brackets</h3><div class="vbars">${br.map(([k, v]) => `<div><b>${v}</b><i style="--h:${Math.round(v / bm * 100)}%"></i>${k}</div>`).join("")}</div></div>
+    <div class="ovc"><h3>Gender <span class="cap">level 10+</span></h3>${bars([["Male", gen.MALE], ["Female", gen.FEMALE]], Math.max(gen.MALE, gen.FEMALE))}</div>
+    <div class="ovc"><h3>Guild size</h3>${size}</div>
+    <div class="ovc"><h3>Recent changes</h3>${log ? `<ul class="ovlog">${log}</ul>` : `<p class="empty">No one has joined or left yet.</p>`}<p class="gnote"><a href="#guild">All changes →</a></p></div>
+  </div>` + guildJourney();
+}
+// Overview → Activity: when everyone was last online (day of week × hour, Paris time). One point per character: the API gives
+// only the last login, not a login history, so this is "when were they last seen", not a full activity pattern.
+function ovActivity(g, prof) {
+  const DOW = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"], cnt = {}, f = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Paris", weekday: "short", hour: "numeric", hourCycle: "h23" });
+  const seen = prof.filter(s => +gchars[s].login > 0).sort((a, b) => gchars[b].login - gchars[a].login);
+  for (const s of seen) { const p = Object.fromEntries(f.formatToParts(new Date(+gchars[s].login)).map(x => [x.type, x.value])); const k = DOW.indexOf(p.weekday) + "-" + +p.hour; cnt[k] = (cnt[k] || 0) + 1; }
+  const mx = Math.max(1, ...Object.values(cnt));
+  const grid = `<div class="scroll"><table class="heat"><thead><tr><th></th>${Array.from({ length: 24 }, (_, h) => `<th>${h % 3 ? "" : h}</th>`).join("")}</tr></thead><tbody>${
+    DOW.map((d, i) => `<tr><th>${d}</th>${Array.from({ length: 24 }, (_, h) => { const v = cnt[i + "-" + h] || 0;
+      return `<td style="--p:${Math.round(v / mx * 100)}"${v ? ` title="${d} ${h}:00 · ${v}"` : ""}>${v || ""}</td>`; }).join("")}</tr>`).join("")}</tbody></table></div>`;
+  const ago = t => { const h = (Date.now() - t) / 36e5; return h < 1 ? "within the hour" : h < 24 ? `${Math.floor(h)} h ago` : `${Math.floor(h / 24)} d ago`; };
+  return `<h3 class="sub">Last seen online</h3>${grid}<p class="gnote">Each character counts once, at its last login (Paris time). Blizzard gives only the last login, so this shows when people were last seen, not how often they play.</p>
+    <h3 class="sub">Most recent logins</h3><ul class="ovlog">${seen.slice(0, 12).map(s => `<li><span>${ago(+gchars[s].login)}</span>${gChip(s)}<small class="cap">level ${+g.mem[s].level}</small></li>`).join("")}</ul>`;
+}
+// Overview → Health: the last 30 days (joins, leaves, new level 60s), item levels that stopped moving, PvP this week.
+function ovHealth(g, ev, max) {
+  const days = g.days; if (days.length < 2) return `<p class="empty">Needs two days of snapshots.</p>`;
+  const last = days.at(-1), at = n => days.find(d => dayNum(d.id) >= dayNum(last.id) - n) || days[0];
+  const d30 = at(30), i30 = days.indexOf(d30), wk = at(7), d14 = days.filter(d => dayNum(d.id) <= dayNum(last.id) - 14).at(-1);
+  const ins = ev.filter(e => e[0] > i30 && e[2] > 0).length, outs = ev.filter(e => e[0] > i30 && e[2] < 0).length;
+  const new60 = Object.keys(last.lv).filter(s => +last.lv[s] >= 60 && !(+d30.lv[s] >= 60)).length;
+  const pulse = cTiles([["Joined", ins], ["Left", outs], ["Net change", (ins - outs > 0 ? "+" : "") + (ins - outs)], ["Reached 60", new60]]);
+  const stale = d14 ? max.filter(s => +last.il?.[s] > 0 && +d14.il?.[s] > 0 && +last.il[s] <= +d14.il[s]).map(s => [s, +last.il[s], dayGap(d14.id, last.id)]).sort((a, b) => a[1] - b[1]) : null;
+  const pvp = Object.keys(last.hk || {}).map(s => [s, (+last.hk[s] || 0) - (+wk.hk?.[s] || 0)]).filter(x => x[1] > 0 && g.mem[x[0]]).sort((a, b) => b[1] - a[1]).slice(0, 8);
+  return `<h3 class="sub">Guild pulse <span class="cap">since ${dayShort(d30.id)}</span></h3>${pulse}
+    <h3 class="sub">Item level not moving <span class="cap">level 60, ${d14 ? `no gain since ${dayShort(d14.id)}` : "needs 14 days of history"}</span></h3>${
+    !stale ? `<p class="empty">Not enough history yet.</p>` : stale.length ? `<ul class="ovlog">${stale.map(([s, il, n]) => `<li><span>${il}</span>${gChip(s)}<small class="cap">same or lower for ${n}+ days</small></li>`).join("")}</ul>` : `<p class="empty">Every level 60 gained item level in the last 14 days.</p>`}
+    <h3 class="sub">PvP this week <span class="cap">honorable kills since ${dayShort(wk.id)}</span></h3>${
+    pvp.length ? `<ul class="ovlog">${pvp.map(([s, n]) => `<li><span>${fmtN(n)}</span>${gChip(s)}</li>`).join("")}</ul>` : `<p class="empty">No honorable kills this week.</p>`}
+    <p class="gnote">From the daily roster snapshots. <a href="#pvp">PvP page →</a></p>`;
+}
+// Overview → Gear (level 60): enchants, GearScore and a readiness table with the missing enchants.
+function ovGear(g, max) {
+  const rows = max.filter(s => gchars[s]).map(s => { const c = gchars[s], e = enchOf(c), it = c.items || {};
+    return { s, il: +c.ilvl || 0, gs: gearScore(c, +g.mem[s].cls), e, miss: e ? Object.keys(it).filter(t => enchantable(t, it[t]) && !it[t].en).map(t => G_SLOT[t] || t) : [] }; })
+    .sort((a, b) => b.gs - a.gs);
+  if (!rows.length) return `<p class="empty">No level 60 characters with a profile yet.</p>`;
+  const full = rows.filter(r => r.e && r.e.n === r.e.of).length, gs = rows.map(r => r.gs).filter(v => v > 0);
+  const tiles = cTiles([["Fully enchanted", `${full} <small class="cap">of ${rows.length}</small>`], ["Average GearScore", gs.length ? Math.round(gs.reduce((a, b) => a + b, 0) / gs.length) : "—"],
+    ["Average item level", Math.round(rows.reduce((a, r) => a + r.il, 0) / rows.length)]]);
+  const st = Math.max(10, Math.ceil((Math.max(...gs) - Math.min(...gs) + 1) / 6 / 5) * 5); // about six columns, in steps of 5
+  const lo = Math.floor(Math.min(...gs) / st) * st, hi = Math.floor(Math.max(...gs) / st) * st, bk = [];
+  for (let b = lo; b <= hi; b += st) bk.push([`${b}`, gs.filter(v => v >= b && v < b + st).length]);
+  const bm = Math.max(1, ...bk.map(x => x[1]));
+  return tiles + `<h3 class="sub">GearScore</h3><div class="vbars">${bk.map(([k, v]) => `<div><b>${v}</b><i style="--h:${Math.round(v / bm * 100)}%"></i>${k}+</div>`).join("")}</div>
+    <h3 class="sub">Readiness</h3><div class="scroll"><table class="ptab rdtab"><thead><tr><th class="l">Character</th><th>Item level</th><th>GearScore</th><th>Enchanted</th><th class="l">Missing enchants</th></tr></thead><tbody>${
+    rows.map(r => `<tr><td class="l">${gChip(r.s)}</td><td class="hk">${r.il || "—"}</td><td class="hk">${r.gs || "—"}</td><td class="hk">${r.e ? `${r.e.n} / ${r.e.of}` : "—"}</td><td class="l cm">${r.miss.length ? esc(r.miss.join(", ")) : r.e ? `<span class="ok">none</span>` : ""}</td></tr>`).join("")}</tbody></table></div>
+    <p class="gnote">Level 60 characters with a Blizzard profile. Enchantable: back, chest, wrists, hands, feet, weapon and a one-hand or shield off hand.</p>`;
+}
+// Raids per lockout (from the Streamlit dashboard): raid nights per day, one colour per raid, a dashed line at each weekly reset.
+function renderLockoutChart() {
+  const el = $("#rd-lkc"); if (!el) return;
+  const logs = wlogs.filter(r => Array.isArray(r.fights) && r.start >= RAIDS_AT);
+  if (!logs.length) { el.innerHTML = ""; return; }
+  const d0 = dayNum(parisDay(RAIDS_AT)), dn = dayNum(parisDay()), nd = dn - d0 + 1, raids = RAIDS.filter(R => logs.some(r => r.zone === R.name));
+  const per = {}; for (const r of logs) { const k = dayNum(parisDay(r.start)) - d0; (per[k] ??= []).push(r.zone); }
+  const W = Math.max(300, Math.round(el.clientWidth || 700)), H = 170, m = { l: 26, r: 8, t: 16, b: 26 }, bw = (W - m.l - m.r) / nd;
+  const top = Math.max(2, ...Object.values(per).map(a => a.length)), y = v => m.t + (1 - v / top) * (H - m.t - m.b);
+  let svg = ""; for (let v = 0; v <= top; v++) svg += `<line class="grid" x1="${m.l}" x2="${W - m.r}" y1="${y(v)}" y2="${y(v)}"/><text x="${m.l - 6}" y="${y(v) + 4}" text-anchor="end">${v}</text>`;
+  for (let i = 0; i <= lockoutOf(Date.now()); i++) { const x = m.l + (dayNum(parisDay(lockoutStart(i))) - d0) * bw;
+    svg += `<line class="cd" x1="${x}" x2="${x}" y1="${m.t - 10}" y2="${H - m.b}"/><text x="${x + 3}" y="${m.t - 4}">CD ${i + 1}</text>`; }
+  const every = Math.max(1, Math.ceil(nd / Math.floor((W - m.l) / 46)));
+  for (let k = 0; k < nd; k++) {
+    const d = new Date((d0 + k) * 864e5);
+    if (k % every === 0) svg += `<text x="${m.l + (k + .5) * bw}" y="${H - 8}" text-anchor="middle">${d.getUTCDate()} ${MON[d.getUTCMonth()]}</text>`;
+    (per[k] || []).forEach((z, j) => { const c = `var(--s${RAIDS.findIndex(R => R.name === z) % 8 + 1})`;
+      svg += `<rect x="${m.l + k * bw + bw * .15}" y="${y(j + 1)}" width="${bw * .7}" height="${y(j) - y(j + 1) - 1}" rx="2" fill="${c}"><title>${esc(z)}, ${d.getUTCDate()} ${MON[d.getUTCMonth()]}</title></rect>`; });
+  }
+  el.innerHTML = `<h3 class="sub">Raids per lockout</h3>${gKeys(raids.map(R => ({ slug: R.id, name: R.name, color: `var(--s${RAIDS.indexOf(R) % 8 + 1})` })))}<div class="lkc"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Raid nights per day by lockout">${svg}</svg></div>`;
+}
 // Raids from Warcraft Logs (wlogs/{code}, written by scripts/wcl.py; lazy, see wantLazy). Everything here is per pull of a boss:
 // boss health left on wipes, deaths, DPS / HPS, interrupt casts, consumables (buffs matched by name in wcl.py), and per kill WCL's parse.
 let raidOpen = "";
@@ -4041,6 +4196,7 @@ function renderRaidTiles() {
 }
 function renderRaidCds() {
   const el = $("#rd-cds"); if (!el || view !== "raids") return;
+  renderLockoutChart();
   const raids = RAIDS.map(R => ({ R, ...raidData(R.name) })).filter(d => d.logs.length);
   if (Date.now() < RAIDS_AT || !raids.length) { el.innerHTML = ""; return; }
   const day = t => { const d = new Date(t); return `${d.getDate()} ${MON[d.getMonth()]}`; }, cur = lockoutOf(Date.now());
@@ -5983,7 +6139,7 @@ function wantLazy() { // big collections, fetched when a page that uses them ope
   if (["recipes", "char", "cmp", "ah"].includes(view)) dbRef?.want?.("gcat");
   if (view === "char" || view === "cmp") dbRef?.want?.("gtalents");
   if (["char", "cmp", "streamers"].includes(view)) dbRef?.want?.("wchars");
-  if (["raids", "raid", "fame", "changes", "char"].includes(view)) dbRef?.want?.("wlogs");
+  if (["raids", "raid", "fame", "changes", "char", "overview"].includes(view)) dbRef?.want?.("wlogs");
 }
 // pages without their own menu item, by the item that holds them (merged pages are tabs: .vtabs)
 const NAV_TOP = { raid: "raids", raidprep: "raids", dungeon: "dungeons", cmp: "char", guild: "home", bets: "tavern", soon: "calendar", plan: "calendar" };
@@ -6025,7 +6181,7 @@ function setTheme(t) {
   document.querySelectorAll("[data-act=themecycle]").forEach(b => { b.setAttribute("aria-label", lbl); b.title = lbl; b.innerHTML = THEME_ICON[t || "auto"]; });
 }
 setTheme(document.documentElement.dataset.theme || "");
-const VIEWS = ["home", "char", "streamers", "ah", "news", "calendar", "soon", "guild", "recipes", "pvp", "dungeons", "raids", "raidprep", "raid", "stats", "tavern", "bets", "fame", "plan", "admin", "changes"];
+const VIEWS = ["home", "char", "streamers", "ah", "news", "calendar", "soon", "guild", "recipes", "pvp", "dungeons", "raids", "raidprep", "raid", "stats", "overview", "tavern", "bets", "fame", "plan", "admin", "changes"];
 function readHash() { // #view, or #char/<slug> for a character card
   const h = location.hash.slice(1), c = /^char\/(.+)$/.exec(h), dg = /^dg\/(.+)$/.exec(h), cm = /^cmp\/([^/]+)\/([^/]+)$/.exec(h), ah = /^ah\/(\d{1,9})$/.exec(h), rd = /^raid\/([a-z]+)$/.exec(h);
   if (ah) { view = "ah"; ahSel = +ah[1]; }
