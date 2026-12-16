@@ -1,5 +1,14 @@
 # Phase handoff
 
+## 2026-12-16: Raid Hall (branch `raid-hall`, on top of `raids-page`)
+
+- Built from the old Streamlit dashboard (private repo KirillYoutopia/wow-guild-dashboard, `streamlit_app.py` "Hall of Fame"):
+  same 6 halls / 18 titles, period filter, runner-up. `rhStats()` / `renderRaidHall()`, section `#rhall` on view "fame";
+  guild characters only (matched by "name surname" against guild/roster). Live leaders, nothing stored.
+- Checked with headless Chrome (CDP script): #fame at 375 / 1280 px; 8 main pages at 375 px with no console errors or overflow.
+  Lesson: on Windows kill the headless Chrome with `taskkill /T`, or a later run attaches to the old browser and shows a stale page.
+- Not done yet: permanent Hall of Fame entries from logs (first kill per boss, parse 95+), bets on boss kills, phase 3.
+
 ## 2026-12-16: raid page (#raid/<id>), phase 2 of the raids plan
 
 - **Plan agreed with the user:** (1) data: deaths, consumables, interrupts, ilvl per pull: done; (2) raid page: done;
