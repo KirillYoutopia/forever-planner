@@ -3391,7 +3391,7 @@ function renderGuild() {
   renderGChart(g);
 }
 // 3D model in the full-screen view of a character: Wowhead's viewer (the same build as armorywowforever.com), its files
-// through our proxy (supabase/functions/modelviewer), since Wowhead's server refuses other sites. Data: gchars/{slug}.mdl.
+// through our proxy (supabase/functions/modelviewer), since Wowhead's server refuses other sites. Data: gchars/{slug}.mdl (wchars/{id}.mdl for watched ones).
 // Without WebGL, model data or the proxy, the Blizzard picture stays.
 const MV = WF_CONFIG.supabaseUrl + "/functions/v1/modelviewer/", MV_VER = "35ee72d";
 // The viewer runs in its own frame: it needs jQuery as the global $, which on this page is the query helper.
@@ -3400,7 +3400,7 @@ const MV = WF_CONFIG.supabaseUrl + "/functions/v1/modelviewer/", MV_VER = "35ee7
 let mvFull = null;
 const mvIO = "IntersectionObserver" in window ? new IntersectionObserver(es => es.forEach(x => { try { x.target.contentWindow.mvOn = x.isIntersecting; } catch {} })) : null;
 function frame3d(slug, full) {
-  const m = guild?.members?.[slug], c = gchars[slug], it = c?.mdl?.it;
+  const W = !gchars[slug] && wchars[slug], m = W ? W : guild?.members?.[slug], c = W || gchars[slug], it = c?.mdl?.it; // W: a watched character (wchars has race and mdl itself)
   // shortcut: Skyborne (race 95/96) has no model id we know, it keeps the picture; add it once Wowhead's viewer has one
   if (!m || !(+m.race >= 1 && +m.race <= 8) || !Array.isArray(it) || !it.length) return null;
   try { const t = document.createElement("canvas"); if (!(t.getContext("webgl2") || t.getContext("webgl"))) return null; } catch { return null; }

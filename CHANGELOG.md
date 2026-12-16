@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-16 (3D for streamers and friends)
+
+- Streamers and friends get the same 3D model on their card as guild characters, instead of a static picture.
+
 ## 2026-12-16 (fix)
 
 - Fixed: some pages (Raids, Hall of Fame and others) opened empty from the menu until you reloaded.
