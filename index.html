@@ -1004,6 +1004,18 @@ select { background: var(--cell); border: 1px solid var(--line); border-radius: 
 .fchip { background: var(--cell); border: 1px solid var(--line); border-radius: 999px; padding: 4px 12px; font-size: 13px; }
 .fchip[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
 .fday { margin: 18px 0 8px; }
+/* Raid Hall cards (old dashboard design): badge, title, winner in class colour, big number, runner-up */
+.hgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(max(200px, calc((100% - 20px) / 3)), 1fr)); gap: 10px; }
+.hcard { background: var(--cell); border-radius: var(--radius-md); border-top: 3px solid var(--hc, var(--gold)); padding: 18px 14px 14px; text-align: center; min-width: 0; }
+.hcard.none { opacity: .45; }
+.h-att { --hc: var(--gold); } .h-perf { --hc: var(--q-epic); } .h-imp { --hc: var(--q-unc); } .h-surv { --hc: var(--horde); } .h-prep { --hc: var(--q-leg); } .h-leg { --hc: var(--gold); }
+.hcard .hb { font-size: 28px; line-height: 1; }
+.hcard .ht { margin: 8px 0 10px; color: var(--muted); font-size: 10px; letter-spacing: .12em; text-transform: uppercase; }
+.hcard .hw { font-weight: 700; font-size: 16px; overflow-wrap: anywhere; }
+.hcard .hv { color: var(--hc); font-size: 24px; font-weight: 800; margin-top: 4px; font-variant-numeric: tabular-nums; }
+.hcard .hl, .hcard .hn { color: var(--muted); font-size: 11px; margin-top: 2px; }
+.hcard .hn { margin-top: 12px; }
+.hcard .hr { border-top: 1px solid var(--line); margin-top: 10px; padding-top: 8px; font-size: 11px; color: var(--muted); }
 @media (min-width: 1300px) { #fame { columns: 440px; column-gap: 40px; } .fday { break-after: avoid; } .fday:first-child { margin-top: 0; } .tl { break-inside: avoid; } }
 .tl { list-style: none; margin: 0; padding: 0 0 0 18px; border-left: 2px solid var(--line); display: flex; flex-direction: column; gap: 10px; }
 .tl li { display: grid; grid-template-columns: 40px 1fr auto; gap: 10px; align-items: center; position: relative; }
@@ -1261,8 +1273,18 @@ select, .add input, .rtools input, .rf select, .rf input { border-radius: var(--
 #rd-ready .ok { color: var(--healer); } #rd-ready .late { color: var(--horde); }
 #rd-ready td.reps { white-space: normal; text-align: left; min-width: 180px; font-size: 12px; color: var(--muted); }
 #yday.off { display: none; }
+/* raid page (#raid/<id>) */
+.rbars { display: flex; align-items: flex-end; gap: 2px; height: 30px; min-width: 120px; }
+.rbars i { width: 6px; flex: none; background: var(--bar); border-radius: 2px 2px 0 0; min-height: 2px; }
+.rbars i.k { background: var(--healer); }
+.rbars i.n { margin-left: 6px; }
+.rdtab td.l, .rdtab th.l { text-align: left; }
+.rdtab td.cm { font-size: 12px; color: var(--muted); }
+.rdtab .cc { display: inline-block; min-width: 34px; padding: 1px 6px; border-radius: var(--radius-sm); background: color-mix(in srgb, var(--healer) calc(var(--p) * .4%), transparent); }
+.rdeath { display: flex; flex-wrap: wrap; gap: 6px; }
+.rdeath span { font-size: 12px; padding: 3px 9px; border-radius: 999px; background: var(--cell); }
 /* Warcraft Logs reports on «Raids» */
-.wl { background: var(--cell); border-radius: var(--radius-md); padding: 12px 14px; margin-bottom: 12px; }
+.wl { min-width: 0; overflow-x: auto; background: var(--cell); border-radius: var(--radius-md); padding: 12px 14px; margin-bottom: 12px; }
 .wl-head { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; margin-bottom: 8px; }
 .wl-head .cap { color: var(--muted); font-size: 12px; }
 .wl-boss { margin-top: 10px; }
@@ -1270,8 +1292,9 @@ select, .add input, .rtools input, .rf select, .rf input { border-radius: var(--
 .wl-pull { font-size: 12px; padding: 2px 8px; border-radius: var(--radius-sm); background: var(--line); font-variant-numeric: tabular-nums; }
 .wl-pull.kill { background: color-mix(in srgb, var(--healer) 25%, transparent); font-weight: 600; }
 .wl td:first-child, .wl th:first-child { text-align: left; }
-.wl .pc-0 { color: var(--q-poor); } .wl .pc-1 { color: var(--q-unc); } .wl .pc-2 { color: var(--q-rare); }
-.wl .pc-3 { color: var(--q-epic); } .wl .pc-4 { color: var(--q-leg); }
+.pc-0 { color: var(--q-poor); } .pc-1 { color: var(--q-unc); } .pc-2 { color: var(--q-rare); }
+.pc-3 { color: var(--q-epic); } .pc-4 { color: var(--q-leg); }
+#raid-box .ok { color: var(--healer); }
 .yday { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: 14px; }
 .yday li { line-height: 1.4; }
 .ah-star { border: 0; background: transparent; color: var(--muted); font-size: 15px; line-height: 1; padding: 2px 6px 2px 0; min-height: 0; cursor: pointer; vertical-align: middle; }
@@ -1655,6 +1678,7 @@ select, .add input, .rtools input, .rf select, .rf input { border-radius: var(--
   </section>
 
   <section class="panel dgpage" id="dg-box" data-view="dungeon" aria-labelledby="dg-title" hidden></section>
+  <section class="panel dgpage" id="raid-box" data-view="raid" aria-labelledby="raid-title" hidden></section>
 
   <section class="panel" aria-labelledby="h-raids" data-view="raids" hidden>
     <div class="panel-head"><h2 id="h-raids">Raids</h2><span class="cap">Progress from Warcraft Logs</span></div>
@@ -1665,7 +1689,6 @@ select, .add input, .rtools input, .rf select, .rf input { border-radius: var(--
       <p class="cd-sub" id="rd-sub"></p>
     </div>
     <div class="dcards" id="rd-cards"></div>
-    <div id="rd-logs"></div>
     <div id="rd-ready"></div>
     <p class="gnote">Art for Onyxia's Lair and Hyjal Summit: Blizzard. Barrow Deeps, the new Forever raid: a screenshot from Wowhead's raid overview.</p>
   </section>
@@ -1762,6 +1785,7 @@ select, .add input, .rtools input, .rf select, .rf input { border-radius: var(--
     </form>
   </section>
 
+  <section class="panel" id="rhall" data-view="fame" hidden></section>
   <section class="panel" aria-labelledby="h-fame" data-view="fame" hidden>
     <div class="panel-head"><h2 id="h-fame">Hall of Fame</h2><span class="cap">Achievements are recorded automatically, with the date</span></div>
     <div id="fame-top"></div>
@@ -1907,7 +1931,7 @@ function render() {
   if (editing()) { dirty = true; return; }
   dirty = false;
   // one broken section (bad data) must not blank every section after it
-  for (const f of [renderNote, renderSize, renderComp, renderPoll, renderGrid, renderChars, renderCal, renderSheet, renderCharts, renderProfs, renderSoon, renderGuild, renderPvp, renderDgs, renderDg, renderCmp, renderStreamers, renderStats, renderRecipes, renderAh, renderRaidReady, renderLogs, renderYday, renderOrderBadge, notifyCheck, renderMe, renderOnline, renderDr, renderWallet, renderBets, renderFame, syncFame, renderAdmin])
+  for (const f of [renderNote, renderSize, renderComp, renderPoll, renderGrid, renderChars, renderCal, renderSheet, renderCharts, renderProfs, renderSoon, renderGuild, renderPvp, renderDgs, renderDg, renderCmp, renderStreamers, renderStats, renderRecipes, renderAh, renderRaidReady, renderRaidTiles, renderRaid, renderRaidHall, renderYday, renderOrderBadge, notifyCheck, renderMe, renderOnline, renderDr, renderWallet, renderBets, renderFame, syncFame, renderAdmin])
     try { f(); } catch (e) { console.error(f.name, e); }
   $("#new-name").disabled = $("#add-btn").disabled = readOnly || offline || !auth?.admin;
   renderAuth();
@@ -3100,6 +3124,7 @@ document.addEventListener("click", e => {
   else if (act === "betdel") setDoc("bets", id, { deleted: true });
   else if (act === "famedel") setDoc("fame", id, { deleted: true });
   else if (act === "famefilter") { fameFilter = b.dataset.f; render(); }
+  else if (act === "rhper") { rhPeriod = b.dataset.f; render(); }
   else if (act === "del") {
     if (CORE.has(id)) return;
     if (confirmDel === id) { confirmDel = null; col.doc(id).update({ deleted: true }).catch(onWriteError); } // soft delete: the database allows no deletes
@@ -3881,28 +3906,199 @@ function renderRaidReady() {
     }).join("")}</tbody></table></div>
     <p class="gnote">The forecast is an estimate: the character's pace over the last 7 days, scaled by a reference levelling time per level (Kivrus's calculator, no rested XP). Green: on track for the raid opening. The API has no Forever raid reputations yet, so every reputation from Honored up is shown.</p>`;
 }
-// Warcraft Logs reports (wlogs/{code}, written by scripts/wcl.py): pulls per boss with the boss's health left on wipes,
-// and per kill each player's DPS (HPS for healers) with WCL's parse percentile.
-function renderLogs() {
-  const box = $("#rd-logs"); if (!box) return;
-  if (!wlogs.length) { box.innerHTML = ""; return; }
-  const mmss = ms => `${Math.floor(ms / 6e4)}:${String(Math.floor(ms / 1e3) % 60).padStart(2, "0")}`;
-  const pc = v => v == null ? `<span class="z">—</span>` : `<b class="pc-${v >= 95 ? 4 : v >= 75 ? 3 : v >= 50 ? 2 : v >= 25 ? 1 : 0}">${v}</b>`;
-  const who = n => { const s = n.toLowerCase().replace(/ /g, "-"); return guild?.members?.[s] ? `<button type="button" class="glink" data-act="gchar" data-id="${esc(s)}">${esc(n)}</button>` : esc(n); };
-  const ROLE_EN = { tanks: "Tank", healers: "Healer", dps: "DPS" };
-  box.innerHTML = `<h3 class="sub">Warcraft Logs</h3>` + [...wlogs].sort((a, b) => b.start - a.start).map(r => {
-    const d = new Date(r.start), enc = [...new Set(r.fights.map(f => f.enc))], kills = new Set(r.fights.filter(f => f.kill).map(f => f.enc));
-    return `<div class="wl"><div class="wl-head"><b>${esc(r.zone || r.title)}</b><span class="cap">${d.getDate()} ${MON[d.getMonth()]}, ${d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })} · ${mmss(r.end - r.start).replace(/:\d+$/, "")} min · ${kills.size} / ${r.bosses?.length || enc.length} bosses${r.owner ? ` · logged by ${esc(r.owner)}` : ""}</span>
-      <a class="cap" href="https://forever.warcraftlogs.com/reports/${encodeURIComponent(r.code)}" target="_blank" rel="noopener">Open on Warcraft Logs ↗</a></div>${
-      enc.map(e => {
-        const fs = r.fights.filter(f => f.enc === e), k = fs.find(f => f.kill);
-        return `<div class="wl-boss"><b>${esc(fs[0].name)}</b> <span class="cap">${fs.length} ${plural(fs.length, "pull", "pulls")}${k ? "" : `, best ${Math.min(...fs.map(f => f.pct)).toFixed(1)}% left`}</span>
-          <div class="wl-pulls">${fs.map(f => f.kill ? `<span class="wl-pull kill">Kill ${mmss(f.d)}</span>` : `<span class="wl-pull" title="Wipe after ${mmss(f.d)}">${f.pct.toFixed(1)}%</span>`).join("")}</div>${
-          k?.p?.length ? `<div class="scroll"><table class="ptab"><thead><tr><th>Player</th><th>Spec</th><th>Role</th><th>DPS / HPS</th><th>Parse</th></tr></thead><tbody>${
-            k.p.map(([n, cls, spec, role, amt, pct]) => { const c = CLASSES.find(x => x.id === cls);
-              return `<tr><td>${c ? cdot(c) : ""}${who(n)}</td><td>${esc(spec)}</td><td>${ROLE_EN[role] || esc(role)}</td><td class="hk">${fmtN(Math.round(amt))}</td><td>${pc(pct)}</td></tr>`; }).join("")}</tbody></table></div>` : ""}</div>`;
-      }).join("")}</div>`;
-  }).join("") + `<p class="gnote">From Warcraft Logs (personal logs for now). Wipes show the boss's health left. Parse: WCL's percentile for the spec on that boss, by DPS, and by HPS for healers. Updated when a log is loaded.</p>`;
+// Raids from Warcraft Logs (wlogs/{code}, written by scripts/wcl.py; lazy, see wantLazy). Everything here is per pull of a boss:
+// boss health left on wipes, deaths, DPS / HPS, interrupt casts, consumables (buffs matched by name in wcl.py), and per kill WCL's parse.
+let raidOpen = "";
+const CONS_CAT = { flask: "Flask", elixir: "Elixir", food: "Food", other: "Other buffs", potion: "Potions" };
+const mmss = ms => `${Math.floor(ms / 6e4)}:${String(Math.floor(ms / 1e3) % 60).padStart(2, "0")}`;
+const parseCls = v => v >= 95 ? 4 : v >= 75 ? 3 : v >= 50 ? 2 : v >= 25 ? 1 : 0;
+const wlWho = n => { const s = n.toLowerCase().replace(/ /g, "-"); return guild?.members?.[s] ? `<button type="button" class="glink" data-act="gchar" data-id="${esc(s)}">${esc(n)}</button>` : esc(n); };
+function raidData(name) {
+  const logs = wlogs.filter(r => r.zone === name && Array.isArray(r.fights)).sort((a, b) => a.start - b.start);
+  const pulls = logs.flatMap((r, ri) => r.fights.map((f, i) => ({ ...f, r, at: r.start + f.s, night: ri, first: i === 0 })));
+  const bosses = (logs.at(-1)?.bosses || []).map(([id, n]) => ({ id, n, pulls: pulls.filter(f => f.enc === id) }));
+  const cons = Object.assign({}, ...logs.map(r => r.cons || {}));
+  return { logs, pulls, bosses, cons };
+}
+function renderRaidTiles() {
+  const el = $("#rd-cards"); if (!el || view !== "raids") return;
+  el.innerHTML = RAIDS.map(r => {
+    const d = raidData(r.name), killed = d.bosses.filter(b => b.pulls.some(f => f.kill)).length, n = d.bosses.length || r.bosses;
+    const body = d.logs.length ? `<span class="dnum"><b>${killed}</b> / ${n} bosses · <b>${d.pulls.length}</b> ${plural(d.pulls.length, "pull", "pulls", "pulls")} · <b>${d.logs.length}</b> ${plural(d.logs.length, "night", "nights", "nights")}</span>
+        <i class="dprog" style="--w:${Math.round(killed / Math.max(1, n) * 100)}%"></i><small>Last: ${(t => `${t.getDate()} ${MON[t.getMonth()]}`)(new Date(d.logs.at(-1).start))}</small>`
+      : `<span class="dnum">No logs yet</span>`;
+    const tag = d.logs.length ? "a" : "div";
+    return `<${tag} class="dtile rd-tile${d.logs.length ? "" : " no"}"${d.logs.length ? ` href="#raid/${r.id}"` : ""}><span class="dart"><img src="${esc(r.art)}" alt="" loading="lazy" onerror="this.remove()"></span>
+      <span class="dbody"><b class="dname">${esc(r.name)}</b><small>${r.size} players${n ? ` · ${n} bosses` : ""}</small>${body}</span></${tag}>`;
+  }).join("");
+}
+function logCard(r) {
+  const d = new Date(r.start), enc = [...new Set(r.fights.map(f => f.enc))], kills = new Set(r.fights.filter(f => f.kill).map(f => f.enc));
+  const dead = r.fights.reduce((a, f) => a + (f.dead?.length || 0), 0);
+  return `<div class="wl"><div class="wl-head"><b>${d.getDate()} ${MON[d.getMonth()]}, ${d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}</b><span class="cap">${Math.round((r.end - r.start) / 6e4)} min · ${r.fights.length} ${plural(r.fights.length, "pull", "pulls", "pulls")} · ${kills.size} ${plural(kills.size, "kill", "kills", "kills")} · ${dead} ${plural(dead, "death", "deaths", "deaths")}${r.owner ? ` · logged by ${esc(r.owner)}` : ""}</span>
+    <a class="cap" href="https://forever.warcraftlogs.com/reports/${encodeURIComponent(r.code)}" target="_blank" rel="noopener">Open on Warcraft Logs ↗</a></div>${
+    enc.map(e => {
+      const fs = r.fights.filter(f => f.enc === e), k = fs.find(f => f.kill);
+      return `<div class="wl-boss"><b>${esc(fs[0].name)}</b> <span class="cap">${fs.length} ${plural(fs.length, "pull", "pulls", "pulls")}${k ? "" : `, best ${Math.min(...fs.map(f => f.pct)).toFixed(1)}% left`}</span>
+        <div class="wl-pulls">${fs.map(f => f.kill ? `<span class="wl-pull kill">Kill ${mmss(f.d)}</span>` : `<span class="wl-pull" title="Wipe after ${mmss(f.d)}">${f.pct.toFixed(1)}%</span>`).join("")}</div>${
+        k?.p?.length ? `<div class="scroll"><table class="ptab"><thead><tr><th>Player</th><th>Spec</th><th>DPS / HPS</th><th>Parse</th></tr></thead><tbody>${
+          k.p.map(([n, cls, spec, role, amt, pct]) => { const c = CLASSES.find(x => x.id === cls);
+            return `<tr><td>${c ? cdot(c) : ""}${wlWho(n)}</td><td>${esc(spec)}${role === "healers" ? " (heal)" : role === "tanks" ? " (tank)" : ""}</td><td class="hk">${fmtN(Math.round(amt))}</td><td>${pct == null ? `<span class="z">—</span>` : `<b class="pc-${parseCls(pct)}">${pct}</b>`}</td></tr>`; }).join("")}</tbody></table></div>` : ""}</div>`;
+    }).join("")}</div>`;
+}
+function renderRaid() {
+  const el = $("#raid-box"); if (!el || view !== "raid") return;
+  const R = RAIDS.find(r => r.id === raidOpen), back = `<a class="dback" href="#raids">← All raids</a>`;
+  if (!R) { el.innerHTML = back + `<p class="empty">No such raid.</p>`; return; }
+  const { logs, pulls, bosses, cons } = raidData(R.name);
+  const hero = `<div class="dhero"><img src="${esc(R.art)}" alt="" onerror="this.parentNode.classList.add('none');this.remove()">
+    <div class="dhero-t"><span class="eyebrow">Raid · ${R.size} players</span><h2 id="raid-title">${esc(R.name)}</h2></div>${R.art.includes("zamimg") ? `<small class="dcredit">Image: Wowhead</small>` : ""}</div>`;
+  document.title = R.name + " · " + DOC_TITLE;
+  if (!logs.length) { el.innerHTML = back + hero + `<p class="empty">${wlogs.length ? "No logs for this raid yet." : "Loading…"}</p>`; return; }
+  const day = t => { const d = new Date(t); return `${d.getDate()} ${MON[d.getMonth()]}`; };
+  const killed = bosses.filter(b => b.pulls.some(f => f.kill)), dead = pulls.reduce((a, f) => a + (f.dead?.length || 0), 0);
+  const tiles = cTiles([["Bosses killed", `${killed.length} / ${bosses.length}`], ["Raid nights", logs.length], ["Pulls", `${pulls.length} · ${pulls.filter(f => !f.kill).length} wipes`],
+    ["Time on bosses", `${Math.round(pulls.reduce((a, f) => a + f.d, 0) / 6e4)} min`], ["Deaths", dead]]);
+  // bosses: one bar per pull, height = how far the boss got (100% = kill); a gap between nights
+  const brow = b => {
+    const ps = b.pulls, k = ps.findIndex(f => f.kill), kills = ps.filter(f => f.kill), wipes = ps.filter(f => !f.kill);
+    const bars = ps.map((f, i) => `<i class="${f.kill ? "k" : ""}${i && f.night !== ps[i - 1].night ? " n" : ""}" style="height:${Math.max(4, 100 - f.pct)}%" title="${esc(`${day(f.at)}, pull ${i + 1}: ${f.kill ? "kill" : f.pct.toFixed(1) + "% left"}, ${mmss(f.d)}`)}"></i>`).join("");
+    return `<tr><td class="l"><b>${esc(b.n)}</b></td><td class="l">${k >= 0 ? `<span class="ok">Killed ${day(ps[k].at)}</span>` : ps.length ? `best ${Math.min(...wipes.map(f => f.pct)).toFixed(1)}% left` : `<span class="z">not pulled</span>`}</td>
+      <td class="hk">${ps.length || ""}</td><td class="hk">${k >= 0 ? k + 1 : ""}</td><td class="hk">${kills.length ? mmss(Math.min(...kills.map(f => f.d))) : ""}</td>
+      <td class="hk">${ps.reduce((a, f) => a + (f.dead?.length || 0), 0) || ""}</td><td class="l">${ps.length ? `<div class="rbars">${bars}</div>` : ""}</td></tr>`;
+  };
+  const bossTab = `<h3 class="sub">Bosses</h3><div class="scroll"><table class="ptab rdtab"><thead><tr><th class="l">Boss</th><th class="l">Status</th><th>Pulls</th><th>Kill on pull</th><th>Best kill</th><th>Deaths</th><th class="l">Pulls, night by night</th></tr></thead><tbody>${bosses.map(brow).join("")}</tbody></table></div>
+    <p class="gnote">Each bar is one pull: how far the boss's health went down (full green bar = kill). Hover a bar for details.</p>`;
+  // players: everyone who was in a pull
+  const P = {};
+  const me = n => P[n] ??= { n, pulls: 0, dead: 0, first: 0, int: 0, dps: [], hps: [], parse: [], role: "", cat: {}, names: new Set(), il: 0, cls: "" };
+  for (const r of logs) for (const n in r.il || {}) me(n).il = r.il[n];
+  for (const r of logs) for (const n in r.cls || {}) me(n).cls = r.cls[n];
+  for (const f of pulls) {
+    const inn = new Set([...Object.keys(f.dps || {}), ...Object.keys(f.hps || {})]);
+    for (const n of inn) {
+      const x = me(n); x.pulls++;
+      for (const c of new Set((f.c?.[n] || []).map(m => cons[m] || "potion"))) x.cat[c] = (x.cat[c] || 0) + 1;
+      for (const m of f.c?.[n] || []) x.names.add(m);
+      x.int += f.int?.[n] || 0;
+    }
+    for (const [n] of f.dead || []) me(n).dead++;
+    if (!f.kill && f.dead?.length) me(f.dead[0][0]).first++;
+    if (f.kill) for (const [n, , , role, , pct] of f.p || []) { const x = me(n); x.role = role; if (pct != null) x.parse.push(pct); (role === "healers" ? x.hps : x.dps).push(role === "healers" ? f.hps?.[n] : f.dps?.[n]); }
+  }
+  const avg = a => { a = a.filter(v => v != null); return a.length ? a.reduce((s, v) => s + v, 0) / a.length : null; };
+  const rows = Object.values(P).filter(x => x.pulls).sort((a, b) => a.cls.localeCompare(b.cls) || a.n.localeCompare(b.n));
+  const anyKill = rows.some(x => x.role), anyInt = rows.some(x => x.int);
+  const pc = (x, c) => { const v = Math.round((x.cat[c] || 0) / x.pulls * 100); return v ? `<span class="cc" style="--p:${v}">${v}%</span>` : ""; };
+  const cats = Object.keys(CONS_CAT).filter(c => rows.some(x => x.cat[c]));
+  const playerTab = `<h3 class="sub">Players</h3><div class="scroll"><table class="ptab rdtab"><thead><tr><th class="l">Player</th><th>Item level</th><th>Pulls</th><th>Deaths</th><th>Died first</th>${
+    anyKill ? `<th>DPS / HPS on kills</th><th>Best parse</th>` : ""}${anyInt ? `<th>Interrupt casts</th>` : ""}${cats.map(c => `<th>${CONS_CAT[c]}</th>`).join("")}</tr></thead><tbody>${
+    rows.map(x => { const c = CLASSES.find(k => k.id === x.cls), heal = x.role === "healers", a = avg(heal ? x.hps : x.dps);
+      return `<tr><td class="l">${c ? cdot(c) : ""}${wlWho(x.n)}</td><td class="hk">${x.il || `<span class="z">—</span>`}</td><td class="hk">${x.pulls}</td><td class="hk">${x.dead}</td><td class="hk">${x.first || ""}</td>${
+        anyKill ? `<td class="hk">${a == null ? `<span class="z">—</span>` : fmtN(Math.round(a)) + (heal ? " HPS" : "")}</td><td>${x.parse.length ? `<b class="pc-${parseCls(Math.max(...x.parse))}">${Math.max(...x.parse)}</b>` : `<span class="z">—</span>`}</td>` : ""}${
+        anyInt ? `<td class="hk">${x.int || ""}</td>` : ""}${cats.map(k => `<td title="${esc([...x.names].filter(m => (cons[m] || "potion") === k).join(", "))}">${pc(x, k)}</td>`).join("")}</tr>`; }).join("")}</tbody></table></div>
+    <p class="gnote">Consumables: share of the player's pulls with that kind of buff active, found by buff name (hover for the names). Item level: the highest WCL saw in the last log. Died first: first death of a wipe.${anyInt ? " Interrupt casts are attempts (Kick, Pummel, Counterspell…), not confirmed interrupts." : " No interrupt casts in these logs."}</p>`;
+  // deaths: what kills us
+  const by = {}; for (const f of pulls) for (const [, , ab] of f.dead || []) by[ab || "Unknown"] = (by[ab || "Unknown"] || 0) + 1;
+  const deathHtml = dead ? `<h3 class="sub">What kills us</h3><div class="rdeath">${Object.entries(by).sort((a, b) => b[1] - a[1]).map(([a, n]) => `<span>${esc(a)} · <b>${n}</b></span>`).join("")}</div>` : "";
+  el.innerHTML = back + hero + tiles + bossTab + playerTab + deathHtml + `<h3 class="sub">Raid nights</h3>` + [...logs].reverse().map(logCard).join("")
+    + `<p class="gnote">From Warcraft Logs (personal logs for now). Parse: WCL's percentile for the spec on that boss, by DPS, and by HPS for healers.</p>`;
+}
+// Raid Hall (Hall of Fame): leaders computed from the Warcraft Logs reports, guild characters only (PUGs in the logs are left out).
+// Same halls and titles as the old dashboard; values are live, so the leader changes as new logs come in.
+let rhPeriod = "all";
+function rhStats(logs) {
+  const mem = new Set(Object.values(guild?.members || {}).map(m => `${m.name}${m.surname ? " " + m.surname : ""}`.toLowerCase()));
+  const ours = n => mem.has(String(n).toLowerCase());
+  const S = {}, me = n => S[n] ??= { n, cls: "", nights: [], deaths: 0, parses: [], best: null, zones: new Set(), wipes: 0, ms: 0, dmg: 0, heal: 0, pulls: 0, fe: 0, food: 0, nightPrep: {} };
+  logs.forEach((r, ri) => {
+    const cons = r.cons || {}, here = new Set();
+    for (const f of r.fights || []) {
+      const inn = [...new Set([...Object.keys(f.dps || {}), ...Object.keys(f.hps || {})])].filter(ours);
+      for (const n of inn) {
+        const x = me(n), c = (f.c?.[n] || []).map(m => cons[m] || "potion"), fe = c.includes("flask") || c.includes("elixir"), fd = c.includes("food");
+        here.add(n); x.pulls++; x.fe += fe; x.food += fd; if (!f.kill) x.wipes++;
+        x.dmg += (f.dps?.[n] || 0) * f.d / 1e3; x.heal += (f.hps?.[n] || 0) * f.d / 1e3;
+        const np = x.nightPrep[ri] ??= [0, 0]; np[0] += (fe + fd) / 2; np[1]++;
+      }
+      for (const [n] of f.dead || []) if (ours(n)) me(n).deaths++;
+      if (f.kill) for (const [n, , , , , pct] of f.p || []) if (ours(n) && pct != null) {
+        const x = me(n); x.parses.push({ pct, ri }); if (!x.best || pct > x.best.pct) x.best = { pct, boss: f.name };
+      }
+    }
+    for (const n of here) { const x = me(n); x.nights.push(ri); x.zones.add(r.zone); x.ms += r.end - r.start; x.cls ||= r.cls?.[n] || ""; }
+  });
+  const N = logs.length, rows = Object.values(S).filter(x => x.nights.length);
+  for (const x of rows) {
+    x.att = x.nights.length / N * 100;
+    let s = 0; for (let i = N - 1; i >= 0 && x.nights.includes(i); i--) s++; x.streak = s;
+    let run = 0, best = 0; for (let i = 0; i < N; i++) { run = x.nights.includes(i) ? run + 1 : 0; best = Math.max(best, run); } x.bestStreak = best;
+    const ps = x.parses.map(p => p.pct), avg = a => a.reduce((s, v) => s + v, 0) / a.length;
+    x.avgParse = ps.length >= 2 ? avg(ps) : null;
+    x.sd = ps.length >= 5 ? Math.sqrt(avg(ps.map(v => (v - avg(ps)) ** 2))) : null;
+    const last = x.parses.filter(p => p.ri >= N - 4).map(p => p.pct), prev = x.parses.filter(p => p.ri >= N - 8 && p.ri < N - 4).map(p => p.pct);
+    x.improved = N >= 8 && last.length && prev.length ? avg(last) - avg(prev) : null;
+    x.deathRate = x.deaths / x.nights.length;
+    x.prep = x.pulls >= 2 ? (x.fe + x.food) / 2 / x.pulls * 100 : null;
+    x.alch = x.pulls >= 2 ? x.fe / x.pulls * 100 : null;
+    x.bestPct = x.best?.pct ?? null; x.tour = x.zones.size; x.nlen = x.nights.length;
+    x.dedicated = Object.values(x.nightPrep).filter(([v, n]) => v / n >= .8).length;
+  }
+  return { rows, N };
+}
+function renderRaidHall() {
+  const el = $("#rhall"); if (!el || view !== "fame") return;
+  const now = new Date(), ym = d => d.getFullYear() * 12 + d.getMonth(), cur = ym(now);
+  const inPer = r => rhPeriod === "all" || ym(new Date(r.start)) === (rhPeriod === "month" ? cur : cur - 1);
+  const all = wlogs.filter(r => Array.isArray(r.fights)).sort((a, b) => a.start - b.start);
+  const chips = [["all", "All time"], ["month", "This month"], ["last", "Last month"]];
+  const head = `<div class="panel-head"><h2>Raid Hall</h2><span class="cap">From Warcraft Logs · guild characters only</span></div>
+    <div class="fame-top">${chips.map(([k, l]) => `<button type="button" class="fchip" data-act="rhper" data-f="${k}" aria-pressed="${rhPeriod === k}">${l}</button>`).join("")}</div>`;
+  if (!all.length) { el.innerHTML = head + `<p class="empty">${got.has("guild") ? "No raid logs yet." : "Loading…"}</p>`; return; }
+  const P = rhStats(all.filter(inPer)), L = rhStats(all);
+  const dot = cls => { const c = CLASSES.find(k => k.id === cls); return c ? cdot(c) : ""; };
+  const f0 = v => Math.round(v), f1 = v => v.toFixed(1);
+  // one card: the top two by `key` (higher is better unless low), `show` formats the big number, `sub` the label
+  const card = (st, badge, title, key, show, sub, o = {}) => {
+    const rs = st.rows.filter(x => x[key] != null && (!o.when || o.when(x)) && (o.zero || x[key] !== 0)).sort((a, b) => o.low ? a[key] - b[key] : b[key] - a[key]);
+    if (!rs.length) return `<div class="hcard none"><div class="hb">${badge}</div><div class="ht">${title}</div><div class="hn">${o.need || "No data"}</div></div>`;
+    const [w, ru] = rs;
+    return `<div class="hcard"><div class="hb">${badge}</div><div class="ht">${title}</div>
+      <div class="hw">${dot(w.cls)}${wlWho(w.n)}</div><div class="hv">${show(w)}</div><div class="hl">${sub}${o.extra ? `<br>${esc(o.extra(w))}` : ""}</div>
+      ${ru ? `<div class="hr">🥈 ${esc(ru.n)} (${show(ru)})</div>` : ""}</div>`;
+  };
+  const hall = (cls, title, cards, note = "") => `<h3 class="sub">${title}</h3><div class="hgrid ${cls}">${cards.join("")}</div>${note ? `<p class="gnote">${note}</p>` : ""}`;
+  const att50 = x => x.att >= 50;
+  el.innerHTML = head + `<p class="gnote">${P.N} raid ${plural(P.N, "night", "nights", "nights")} in this period.</p>`
+    + hall("h-att", "🎖 Attendance Hall", [
+      card(P, "👑", "Attendance King", "att", x => f0(x.att) + "%", "of raid nights", { extra: x => `${x.nights.length} attended` }),
+      card(P, "🔥", "Iron Raider", "streak", x => `${x.streak} ${plural(x.streak, "night", "nights", "nights")}`, "current streak"),
+      card(P, "☠", "Professional Floor Inspector", "deaths", x => x.deaths, "deaths in total")])
+    + hall("h-perf", "⚡ Performance Hall", [
+      card(P, "⚡", "Top Performer", "avgParse", x => f0(x.avgParse), "average parse", { need: "Needs 2 parsed kills" }),
+      card(P, "⚔", "Boss Destroyer", "bestPct", x => x.bestPct, "best parse", { extra: x => x.best.boss, zero: true }),
+      card(P, "🎯", "Most Consistent", "sd", x => `±${f1(x.sd)}`, "parse deviation", { low: true, zero: true, need: "Needs 5 parsed kills" })])
+    + hall("h-imp", "📈 Improvement Hall", [
+      card(P, "📈", "Most Improved", "improved", x => (x.improved >= 0 ? "+" : "") + f0(x.improved), "parse, last 4 nights vs the 4 before", { zero: true, need: `Needs 8 raid nights (${P.N} so far)` }),
+      card(P, "⭐", "Rising Star", "improved", x => (x.improved >= 0 ? "+" : "") + f0(x.improved), "same, attendance 50%+ and 4+ nights", { zero: true, when: x => att50(x) && x.nights.length >= 4, need: `Needs 8 raid nights (${P.N} so far)` }),
+      card(P, "🗺", "Raid Tourist", "tour", x => x.tour, "different raids", { zero: true })])
+    + hall("h-surv", "💀 Survival Hall", [
+      card(P, "🛡", "Deathless Raider", "deathRate", x => f1(x.deathRate), "deaths per night (attendance 50%+)", { low: true, zero: true, when: att50 }),
+      card(P, "💀", "Wipe Survivor", "wipes", x => x.wipes, "wipes endured"),
+      card(P, "🌙", "Night Shift Raider", "ms", x => `${f1(x.ms / 36e5)} h`, "in raid logs")])
+    + hall("h-prep", "⚗ Preparation Hall", [
+      card(P, "⚗", "Fully Prepared", "prep", x => f0(x.prep) + "%", "flask or elixir, and food, per pull"),
+      card(P, "🧪", "Guild Alchemist", "alch", x => f0(x.alch) + "%", "pulls with a flask or elixir"),
+      card(P, "🏅", "Most Dedicated", "dedicated", x => x.dedicated, "nights at 80%+ readiness")],
+      "Consumables are recognised by buff name (see the raid page).")
+    + hall("h-leg", "👑 Guild Legends", [
+      card(L, "🥇", "Highest Attendance Ever", "att", x => f0(x.att) + "%", "all time", { extra: x => `${x.nights.length} nights` }),
+      card(L, "📅", "Most Raids Attended", "nlen", x => x.nlen, "raid nights"),
+      card(L, "🔥", "Longest Streak", "bestStreak", x => `${x.bestStreak} ${plural(x.bestStreak, "night", "nights", "nights")}`, "in a row"),
+      card(L, "⚔", "Most Total Damage", "dmg", x => fmtN(Math.round(x.dmg / 1e3)) + "k", "damage on bosses"),
+      card(L, "💚", "Most Total Healing", "heal", x => fmtN(Math.round(x.heal / 1e3)) + "k", "healing on bosses"),
+      card(L, "🌟", "Highest Parse Ever", "bestPct", x => x.bestPct, "parse", { extra: x => x.best.boss, zero: true })],
+      "All time, whatever the period above.");
 }
 // Yesterday on the home page: the difference between the last two finished days of glevels (end-of-day values, Paris time).
 function renderYday() {
@@ -5529,9 +5725,10 @@ function wantLazy() { // big collections, fetched when a page that uses them ope
   if (["recipes", "char", "cmp", "ah"].includes(view)) dbRef?.want?.("gcat");
   if (view === "char" || view === "cmp") dbRef?.want?.("gtalents");
   if (["char", "cmp", "streamers"].includes(view)) dbRef?.want?.("wchars");
+  if (["raids", "raid", "fame"].includes(view)) dbRef?.want?.("wlogs");
 }
 // pages without their own menu item, by the item that holds them (merged pages are tabs: .vtabs)
-const NAV_TOP = { dungeon: "dungeons", cmp: "char", guild: "home", bets: "tavern", soon: "calendar", plan: "calendar" };
+const NAV_TOP = { raid: "raids", dungeon: "dungeons", cmp: "char", guild: "home", bets: "tavern", soon: "calendar", plan: "calendar" };
 function applyView() {
   wantLazy();
   document.querySelectorAll("[data-view]").forEach(el => { el.hidden = !el.dataset.view.split(" ").includes(view); });
@@ -5569,11 +5766,12 @@ function setTheme(t) {
   document.querySelectorAll("[data-act=themecycle]").forEach(b => { b.setAttribute("aria-label", lbl); b.title = lbl; b.innerHTML = THEME_ICON[t || "auto"]; });
 }
 setTheme(document.documentElement.dataset.theme || "");
-const VIEWS = ["home", "char", "streamers", "ah", "news", "calendar", "soon", "guild", "recipes", "pvp", "dungeons", "raids", "stats", "tavern", "bets", "fame", "plan", "admin"];
+const VIEWS = ["home", "char", "streamers", "ah", "news", "calendar", "soon", "guild", "recipes", "pvp", "dungeons", "raids", "raid", "stats", "tavern", "bets", "fame", "plan", "admin"];
 function readHash() { // #view, or #char/<slug> for a character card
-  const h = location.hash.slice(1), c = /^char\/(.+)$/.exec(h), dg = /^dg\/(.+)$/.exec(h), cm = /^cmp\/([^/]+)\/([^/]+)$/.exec(h), ah = /^ah\/(\d{1,9})$/.exec(h);
+  const h = location.hash.slice(1), c = /^char\/(.+)$/.exec(h), dg = /^dg\/(.+)$/.exec(h), cm = /^cmp\/([^/]+)\/([^/]+)$/.exec(h), ah = /^ah\/(\d{1,9})$/.exec(h), rd = /^raid\/([a-z]+)$/.exec(h);
   if (ah) { view = "ah"; ahSel = +ah[1]; }
   else if (c) { view = "char"; try { gOpen = decodeURIComponent(c[1]); } catch { gOpen = ""; } }
+  else if (rd) { view = "raid"; raidOpen = rd[1]; }
   else if (dg) { view = "dungeon"; try { dgOpen = decodeURIComponent(dg[1]); } catch { dgOpen = ""; } }
   else if (cm) { view = "cmp"; try { cmpA = decodeURIComponent(cm[1]); cmpB = decodeURIComponent(cm[2]); } catch { cmpA = cmpB = ""; } }
   else { view = VIEWS.includes(h) ? h : "home"; if (view === "ah") ahSel = 0; }
@@ -5672,8 +5870,6 @@ async function boot() {
     renderLater();
   }, () => {});
 }
-$("#rd-cards").innerHTML = RAIDS.map(r => `<div class="dtile rd-tile"><span class="dart"><img src="${esc(r.art)}" alt="" loading="lazy" onerror="this.remove()"><span class="dnew">Soon</span></span>
-  <span class="dbody"><b class="dname">${esc(r.name)}</b><small>${r.size} players${r.bosses ? ` · ${r.bosses} bosses` : ""}</small><span class="dnum">Opens together with all raids</span></span></div>`).join("");
 readHash(); applyView(); setLaunchNote(); tick(); setInterval(tick, 1000);
 window.addEventListener("hashchange", () => { readHash(); applyView(); });
 boot();

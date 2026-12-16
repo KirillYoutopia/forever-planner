@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-16 (Raid Hall)
+
+- Hall of Fame opens with a "Raid Hall" from the raid logs, in the style of the old dashboard: Attendance, Performance, Improvement, Survival, Preparation halls and Guild Legends, 18 titles in all (Attendance King, Boss Destroyer, Professional Floor Inspector, Guild Alchemist…), each with the leader, the number and the runner-up. Filter: all time, this month, last month. Only guild characters count; PUGs in the logs are left out.
+
+## 2026-12-16 (raid page)
+
+- «Raids» shows each raid's progress (bosses killed, pulls, nights). Click a raid for its own page: bosses with every pull as a bar (how far the boss went down, night by night), first kill and on which pull, best kill time, deaths; a player table with item level, deaths, who died first, DPS/HPS and best parse on kills, interrupt casts and consumables (flask, elixir, food, other buffs, potions); what kills us most; and every raid night with its log.
+- Fixed: the log block showed "undefined" instead of "pulls".
+
 ## 2026-12-15 (Warcraft Logs on «Raids»)
 
 - «Raids» now shows our Warcraft Logs reports: every pull per boss (wipes with the boss's health left), and for each kill every player's DPS (HPS for healers) with the WCL parse, plus a link to the full log. The first two Barrow Deeps logs are loaded; Chillhowl is down.

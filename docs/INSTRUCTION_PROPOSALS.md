@@ -131,7 +131,7 @@ the full recipe catalogue in `gcat`, craft orders and favourites, none of which 
 - «Аукцион» (`#ah`): hourly prices of houses 113 (PvP Horde) and 116 (PvP Blackwater) from Blizzard's `ruleset/1/auctions/{id}` (+ `/commodities`). GitHub Actions (`.github/workflows/ah.yml`, `scripts/ah.py`) sends per-item aggregates `{ [itemId]: [min, market, qty, lots] }` (copper) to `ah_publish` (shared secret `bnet_config.ah_secret`) into the hidden tables `ah_hour` (7 days) and `ah_day` (30 days), kept out of `docs` because the page loads all of `docs`. The page reads them with `db.call('ah_latest', { p_house })` and `db.call('ah_item', { p_house, p_item })`.
 ```
 
-## 2026-12-15: project CLAUDE.md, Warcraft Logs reports (PROPOSED)
+## 2026-12-15: project CLAUDE.md, Warcraft Logs reports (PROPOSED, extended 2026-12-16)
 
 **Reason:** a new collection, script, workflow and RPC that the file does not describe.
 
@@ -139,6 +139,6 @@ the full recipe catalogue in `gcat`, craft orders and favourites, none of which 
 
 **Proposed wording** (new bullet under the "Гильдия" tab section, after «Рейды»):
 ```
-  - Warcraft Logs: `wlogs/{reportCode}`: `{ code, at, title, start, end, owner, zone, bosses: [[encounterId, name]], fights: [{ id, enc, name, kill, s, d (ms), pct (boss health left), size, p: [[name, class, spec, role, per second, parse %]] (kills only; healers by HPS) }] }`, shown on «Рейды» by `renderLogs()`. Written only by `scripts/wcl.py` through `wcl_put` (secret `ah_secret`); run by hand (`.github/workflows/wcl.yml`, secrets `WCL_CLIENT_ID` / `WCL_CLIENT_SECRET`, or locally with `--env ..\wow-guild-backend\.env`); no codes = refresh the stored reports. WoW Forever reports are read through `www.warcraftlogs.com`: the `forever.` API refuses keys not opted into its new rate limits.
+  - Warcraft Logs: `wlogs/{reportCode}`: `{ code, at, title, start, end, owner, zone, bosses: [[encounterId, name]], fights: [{ id, enc, name, kill, s, d (ms), pct (boss health left), size, p: [[name, class, spec, role, per second, parse %]] (kills only; healers by HPS) }] }`, plus per pull `dead: [[name, ms into the pull, killing ability]]`, `dps` / `hps: { name: per second }`, `int: { name: interrupt casts }`, `c: { name: [consumable names] }` and per report `il: { name: item level }`, `cls: { name: class }`, `cons: { consumable name: flask | elixir | food | other }` (anything else in `c` is a potion cast). Lazy collection (store.js `LAZY`). «Рейды» shows a tile per raid (`renderRaidTiles()`); the raid page `#raid/<RAIDS id>` (view "raid", `renderRaid()`, `raidData()`) shows bosses, players, deaths and nights (`logCard()`). Written only by `scripts/wcl.py` through `wcl_put` (secret `ah_secret`); run by hand (`.github/workflows/wcl.yml`, secrets `WCL_CLIENT_ID` / `WCL_CLIENT_SECRET`, or locally with `--env ..\wow-guild-backend\.env`); no codes = refresh the stored reports. WoW Forever reports are read through `www.warcraftlogs.com`: the `forever.` API refuses keys not opted into its new rate limits.
 ```
 
