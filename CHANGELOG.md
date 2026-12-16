@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-16 (Hardcore date)
+
+- The Hardcore countdown now uses the official start announced by Blizzard: 4 February 2027, 23:00 GMT (5 February, 00:00 CET), instead of our guess of 9 January. The Guild Journey no longer calls it a guess.
+
 ## 2026-12-17 (Raid detail)
 
 - Every raid night has its own «Raid detail» page (from a raid's page, "Raid detail →" on a night, or pick a night from the list): who came (guild and PUGs), roles, damage and healing over the night, best parse, deaths, item level, flask/elixir and food, the bosses of that night and a death timeline. A raid's own page stays the overview of the raid as a place, over every night.
