@@ -4009,6 +4009,13 @@ let raidOpen = "";
 const CONS_CAT = { flask: "Flask", elixir: "Elixir", food: "Food", other: "Other buffs", potion: "Potions" };
 const mmss = ms => `${Math.floor(ms / 6e4)}:${String(Math.floor(ms / 1e3) % 60).padStart(2, "0")}`;
 const parseCls = v => v >= 95 ? 4 : v >= 75 ? 3 : v >= 50 ? 2 : v >= 25 ? 1 : 0;
+// Two members logging the same night give two reports of the same pulls (same raid, overlapping times): keep the one with more pulls.
+function wlDedupe(list) {
+  const out = [];
+  for (const r of [...list].sort((a, b) => (b.fights?.length || 0) - (a.fights?.length || 0) || (a.at || 0) - (b.at || 0)))
+    if (!out.some(o => o.zone === r.zone && o.start < r.end && r.start < o.end)) out.push(r);
+  return out;
+}
 let rdPugs = false; // raid page: PUGs (not in the guild roster) folded away until asked for
 const wlGuild = n => !!guild?.members?.[String(n).toLowerCase().replace(/ /g, "-")];
 const pugBtn = (n, cols) => n ? `<tr><td class="l" colspan="${cols}"><button type="button" class="link" data-act="rdpug">${rdPugs ? "Hide" : "Show"} ${n} ${plural(n, "PUG", "PUGs", "PUGs")}</button></td></tr>` : "";
@@ -6121,7 +6128,7 @@ async function boot() {
   db.collection("gchars").onSnapshot(snap => { gchars = Object.fromEntries(snap.docs.map(d => [d.id, d.data()])); renderLater(); }, () => {});
   db.doc("gtalents/forever").onSnapshot(sn => { gtal = sn.exists ? sn.data() : null; renderLater(); }, () => {});
   db.collection("wchars").onSnapshot(snap => { wchars = Object.fromEntries(snap.docs.map(d => [d.id, d.data()])); renderLater(); }, () => {});
-  db.collection("wlogs").onSnapshot(snap => { wlogs = snap.docs.map(d => d.data()); renderLater(); }, () => {});
+  db.collection("wlogs").onSnapshot(snap => { wlogs = wlDedupe(snap.docs.map(d => d.data())); renderLater(); }, () => {});
   db.collection("wranks").onSnapshot(snap => { wranks = Object.fromEntries(snap.docs.map(d => [d.id, d.data()])); renderLater(); }, () => {});
   db.collection("glevels").onSnapshot(snap => { glevels = snap.docs.map(d => ({ id: d.id, ...d.data() })); renderLater(); }, () => {});
   db.doc("meta/settings").onSnapshot(s => {

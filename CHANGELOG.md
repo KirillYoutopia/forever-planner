@@ -4,6 +4,7 @@
 
 - Streamers and friends: each card shows their raids from Warcraft Logs (bosses killed per raid and the best average parse), and their character card gets a «Raids» tab: every boss with kills, best parse, best DPS/HPS and fastest kill, plus their latest logs.
 - Raid page: only guild members are listed by default; PUGs are folded under "Show N PUGs".
+- When two of us log the same raid night, it counts once.
 
 ## 2026-12-16 (3D for streamers and friends)
 

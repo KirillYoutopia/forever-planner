@@ -178,6 +178,9 @@ def selftest():
                 'z3001dps': {'rankings': [k('O', None)]}, 'recentReports': {'data': [{'code': 'x', 'title': 'T', 'startTime': 3, 'zone': {'id': 3003}}]}})
     assert w['z'] == {'Barrow Deeps': {'m': 'hps', 'best': 80, 'med': 70, 'b': [['A', 1, 80, 1000, 5], ['B', 0, None, 1000, 5]]}}, w['z']  # healer: HPS wins, Onyxia: no kill
     assert w['rep'] == [['x', 'T', 'Barrow Deeps', 3]], w['rep']
+    logs = [{'id': 'a', 'zone': 'Z', 'start': 100, 'end': 200}, {'id': 'b', 'zone': 'Y', 'start': 100, 'end': 200}]
+    assert dup_of({'zone': {'name': 'Z'}, 'startTime': 150, 'endTime': 300}, logs) == 'a'
+    assert dup_of({'zone': {'name': 'Z'}, 'startTime': 200, 'endTime': 300}, logs) is None  # the next night
     print('selftest ok')
 
 
@@ -191,9 +194,10 @@ def docs(coll, select='id'):
         return json.load(r)
 
 
-def stored():
-    """Codes already on the site."""
-    return [d['id'] for d in docs('wlogs')]
+def dup_of(r, logs):
+    """The stored report of the same raid night (same zone, overlapping times), if any: two members logging one raid."""
+    z = (r.get('zone') or {}).get('name', '')
+    return next((d['id'] for d in logs if d.get('zone') == z and (d.get('start') or 0) < r['endTime'] and r['startTime'] < (d.get('end') or 0)), None)
 
 
 # Streamers and friends (wchars): what WCL knows about each one. Per raid zone, by DPS and by HPS (the page shows the
@@ -277,7 +281,8 @@ def main():
     secret = None if a.out else setting('AH_SECRET', a.env)
     if not a.out and not secret:
         sys.exit('AH_SECRET is not set')
-    codes = list(dict.fromkeys(codes + ([] if a.out else stored())))
+    have = {d['id']: d for d in docs('wlogs', 'id,zone:data->zone,start:data->start,end:data->end')}
+    codes = list(dict.fromkeys(codes + ([] if a.out else list(have))))
     cid, sec = setting('WCL_CLIENT_ID', a.env), setting('WCL_CLIENT_SECRET', a.env)
     if not cid or not sec:
         sys.exit('WCL_CLIENT_ID / WCL_CLIENT_SECRET are not set')
@@ -286,6 +291,9 @@ def main():
         r = gql(tok, Q, c=c)['reportData']['report']
         if not r:
             print(c, 'not found (private or deleted)'); continue
+        dup = None if c in have else dup_of(r, have.values())
+        if dup:
+            print(c, f'same raid as {dup} (another member logged it): skipped'); continue
         out[c] = s = add_details(shape(c, r), r, *details(tok, c, r))
         print(c, s['zone'], len(s['fights']), 'pulls,', sum(f['kill'] for f in s['fights']), 'kills,', len(json.dumps(s)) // 1024, 'KB')
         if not a.out:
