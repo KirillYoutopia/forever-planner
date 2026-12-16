@@ -329,7 +329,7 @@ begin
 end $$;
 drop trigger if exists docs_history on public.docs;
 create trigger docs_history before update or delete on public.docs
-  for each row when (old.coll not in ('guild', 'glevels', 'gchars', 'grecipes', 'gcat', 'gzones', 'news', 'wchars', 'gtalents', 'wlogs'))  -- synced rows (Blizzard, Wowhead): nothing to undo there
+  for each row when (old.coll not in ('guild', 'glevels', 'gchars', 'grecipes', 'gcat', 'gzones', 'news', 'wchars', 'gtalents', 'wlogs', 'wranks'))  -- synced rows (Blizzard, Wowhead): nothing to undo there
   execute function public.docs_keep_history();
 
 -- Live sync
@@ -1403,6 +1403,8 @@ returns jsonb language plpgsql security definer set search_path = public, extens
 declare w public.bnet_watch; hdr http_header[]; base text; q text; st int; body text; pr jsonb; old jsonb; j jsonb; d jsonb;
         items jsonb; stt jsonb; pvp jsonb; profs jsonb; ast jsonb; achn jsonb; qdone jsonb; avatar jsonb; hist jsonb;
         eq jsonb; img jsonb; spz jsonb; reps jsonb; ach jsonb; mid bigint; icons_left int := greatest(0, coalesce(p_icons, 40));
+        cz jsonb; mit jsonb; wh_left int := 20;
+        whdr http_header[] := array[http_header('User-Agent', 'KuteExpats guild site (+https://kirillyoutopia.github.io/forever-planner/)')];
         day text := to_char(now() at time zone 'Europe/Paris', 'YYYY-MM-DD'); now_ms numeric := floor(extract(epoch from clock_timestamp()) * 1000);
 begin
   select * into w from bnet_watch where id = p_id;
@@ -1417,7 +1419,7 @@ begin
   pr := body::jsonb;
   select data into old from docs where coll = 'wchars' and id = p_id;
   items := old->'items'; stt := old->'st'; pvp := old->'pvp'; profs := old->'profs'; ast := old->'ast'; achn := old->'achn'; qdone := old->'q'->'done'; avatar := old->'avatar';
-  img := old->'img'; reps := old->'reps'; ach := old->'ach'; spz := null;
+  img := old->'img'; reps := old->'reps'; ach := old->'ach'; spz := null; cz := old->'mdl'->'cz'; mit := old->'mdl'->'it';
   -- p_full = false (watch_add, which must stay short): only the profile above and the pictures below; the rest comes with the next hourly sync
   if p_full then
   -- equipment like a guild sheet: icon (cached in bnet_icons, at most 40 new ones per run) and the tooltip lines
@@ -1436,6 +1438,31 @@ begin
         on conflict (id) do nothing;
       end if;
     end loop;
+    -- 2026-12-16: 3D model, the same as guild_sync (mdl {cz, it}); at most 20 new Wowhead lookups per character and run
+    begin
+      select h.status, h.content into st, body from http(('GET', base || '/appearance' || q, hdr, null, null)::http_request) h;
+      if st = 200 and jsonb_typeof(body::jsonb->'customizations') = 'array' then
+        select coalesce(jsonb_agg(jsonb_build_object('optionId', (x->'option'->>'id')::int, 'choiceId', (x->'choice'->>'id')::int)), '[]'::jsonb) into cz
+        from jsonb_array_elements(body::jsonb->'customizations') x where x->'option'->>'id' ~ '^[0-9]+$' and x->'choice'->>'id' ~ '^[0-9]+$';
+      end if;
+      for mid in select distinct (i->'item'->>'id')::bigint from jsonb_array_elements(coalesce(eq->'equipped_items', '[]'::jsonb)) i
+                 where i->'item'->>'id' ~ '^[0-9]+$' and not exists (select 1 from bnet_display b where b.id = (i->'item'->>'id')::bigint) loop
+        exit when wh_left <= 0;
+        wh_left := wh_left - 1;
+        select h.status, h.content into st, body from http(('GET', format('https://www.wowhead.com/forever/item=%s&xml', mid), whdr, null, null)::http_request) h;
+        continue when st <> 200 or body !~ '<wowhead>';
+        insert into bnet_display (id, disp, inv, v)
+        values (mid, coalesce(substring(body from 'displayId="([0-9]+)"')::int, 0),
+                coalesce(substring(body from '"slotbak":([0-9]+)')::int, substring(body from '<inventorySlot id="([0-9]+)"')::int, 0), 2)
+        on conflict (id) do nothing;
+      end loop;
+      select coalesce(jsonb_agg(jsonb_build_array(case when b.inv = 13 and i->'slot'->>'type' = 'OFF_HAND' then 22 when b.inv = 13 then 21 else b.inv end, b.disp)
+                                order by b.inv), '[]'::jsonb) into mit
+      from jsonb_array_elements(coalesce(eq->'equipped_items', '[]'::jsonb)) i join bnet_display b on b.id = (i->'item'->>'id')::bigint
+      where b.disp > 0 and b.inv not in (0, 2, 11, 12, 15, 18, 24, 25, 26, 28);
+    exception when others then
+      raise warning 'watch_fetch: % model skipped: %', p_id, sqlerrm;
+    end;
     begin  -- 2026-12-01: item levels, see bnet_item_lvl; a failure here must not cost the rest of the sheet
       perform bnet_item_lvl_fill(w.region, hdr, array(select (i->'item'->>'id')::bigint from jsonb_array_elements(coalesce(eq->'equipped_items', '[]'::jsonb)) i
                                       where i->'item'->>'id' ~ '^[0-9]+$'), 10);
@@ -1537,7 +1564,8 @@ begin
     'ast', ast, 'achn', achn, 'ach', ach, 'reps', reps, 'q', jsonb_build_object('done', qdone), 'hist', hist,
     'ruleset', pr->'ruleset'->'name', 'login', pr->'last_login_timestamp', 'gender', pr->'gender'->'type',
     'sp', coalesce(spz->'sp', old->'sp'), 'sp2', case when spz is null then old->'sp2' else spz->'sp2' end,
-    'tl', coalesce(spz->'tl', old->'tl'), 'tl2', case when spz is null then old->'tl2' else spz->'tl2' end, 'tlx', coalesce(spz->'tlx', old->'tlx')));
+    'tl', coalesce(spz->'tl', old->'tl'), 'tl2', case when spz is null then old->'tl2' else spz->'tl2' end, 'tlx', coalesce(spz->'tlx', old->'tlx'),
+    'mdl', case when mit is not null then jsonb_build_object('cz', coalesce(cz, '[]'::jsonb), 'it', mit) end));
   insert into docs (coll, id, data) values ('wchars', p_id, d)
   on conflict (coll, id) do update set data = excluded.data, updated_at = now();
   return d;
@@ -2229,3 +2257,20 @@ returns jsonb language sql stable security definer set search_path = public as $
 $$;
 revoke execute on function public.quests_done(int[]) from public;
 grant execute on function public.quests_done(int[]) to anon, authenticated;
+
+-- 2026-12-16: streamers and friends on Warcraft Logs (scripts/wcl.py --watch, Forever API): per watched character its raid
+-- rankings and latest reports, as docs wranks/{region.slug} (the wchars id). Read-only for the page; written only here.
+create or replace function public.wcl_char_put(p_secret text, p_id text, p_data jsonb)
+returns void language plpgsql security definer set search_path = public as $$
+declare sec text;
+begin
+  select v into sec from bnet_config where k = 'ah_secret';
+  if coalesce(sec, '') = '' or length(sec) < 24 or p_secret is distinct from sec then raise exception 'denied'; end if;
+  if p_id !~ '^(eu|us|kr|tw)\.[^/\s]{1,80}$' or not exists (select 1 from docs where coll = 'wchars' and id = p_id)
+     or jsonb_typeof(p_data) <> 'object' or jsonb_typeof(p_data->'z') <> 'object' or pg_column_size(p_data) > 50000 then raise exception 'bad data'; end if;
+  insert into docs (coll, id, data) values ('wranks', p_id, p_data)
+  on conflict (coll, id) do update set data = excluded.data, updated_at = now()
+  where docs.data - 'at' is distinct from excluded.data - 'at';
+end $$;
+revoke execute on function public.wcl_char_put(text, text, jsonb) from public;
+grant execute on function public.wcl_char_put(text, text, jsonb) to anon, authenticated;

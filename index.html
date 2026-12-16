@@ -3070,6 +3070,7 @@ document.addEventListener("click", e => {
   else if (act === "ahmore") { ahLimit += 200; renderAh(); }
   else if (act === "ahitem") { ahSel = +id; try { history.replaceState(null, "", "#ah/" + ahSel); } catch {} renderAh(); $("#ah-item").scrollIntoView({ block: "start", behavior: "smooth" }); }
   else if (act === "ahclose") { ahSel = 0; try { history.replaceState(null, "", "#ah"); } catch {} renderAh(); }
+  else if (act === "rdpug") { rdPugs = !rdPugs; render(); }
   else if (act === "ahmode") { ahMode = b.dataset.v === "d" ? "d" : "h"; renderAh(); }
   else if (act === "nav" && b.dataset.nav === "char") { menu(false); openCard(gOpen || cardDefault()); }
   else if (act === "nav") {
@@ -3316,7 +3317,7 @@ const BCLS = { 1: "Warrior", 2: "Paladin", 3: "Hunter", 4: "Rogue", 5: "Priest",
 const BRACE = { 1: "Human", 2: "Orc", 3: "Dwarf", 4: "Night Elf", 5: "Undead", 6: "Tauren", 7: "Gnome", 8: "Troll", 95: "High Order Skyborne", 96: "Windshaper Skyborne" }; // the API names; 95 is Alliance, 96 Horde
 const G_MIN = 10, G_SLOTS = 8; // charted from level 10; eight line colours, later characters are grey
 const DOC_TITLE = document.title;
-let guild = null, glevels = [], gchars = {}, gOpen = "", gDrawn = "", wlogs = [];
+let guild = null, glevels = [], gchars = {}, gOpen = "", gDrawn = "", wlogs = [], wranks = {}; // wranks: streamers and friends on Warcraft Logs
 let wchars = {}; // wchars/{region}.{slug}: characters outside the guild (streamers, friends), shown like guild characters
 const dayNum = k => Date.UTC(+k.slice(0, 4), +k.slice(5, 7) - 1, +k.slice(8, 10)) / 864e5;
 const dayShort = k => `${+k.slice(8, 10)} ${MON[+k.slice(5, 7) - 1]}`;
@@ -3391,7 +3392,7 @@ function renderGuild() {
   renderGChart(g);
 }
 // 3D model in the full-screen view of a character: Wowhead's viewer (the same build as armorywowforever.com), its files
-// through our proxy (supabase/functions/modelviewer), since Wowhead's server refuses other sites. Data: gchars/{slug}.mdl.
+// through our proxy (supabase/functions/modelviewer), since Wowhead's server refuses other sites. Data: gchars/{slug}.mdl (wchars/{id}.mdl for watched ones).
 // Without WebGL, model data or the proxy, the Blizzard picture stays.
 const MV = WF_CONFIG.supabaseUrl + "/functions/v1/modelviewer/", MV_VER = "35ee72d";
 // The viewer runs in its own frame: it needs jQuery as the global $, which on this page is the query helper.
@@ -3400,7 +3401,7 @@ const MV = WF_CONFIG.supabaseUrl + "/functions/v1/modelviewer/", MV_VER = "35ee7
 let mvFull = null;
 const mvIO = "IntersectionObserver" in window ? new IntersectionObserver(es => es.forEach(x => { try { x.target.contentWindow.mvOn = x.isIntersecting; } catch {} })) : null;
 function frame3d(slug, full) {
-  const m = guild?.members?.[slug], c = gchars[slug], it = c?.mdl?.it;
+  const W = !gchars[slug] && wchars[slug], m = W ? W : guild?.members?.[slug], c = W || gchars[slug], it = c?.mdl?.it; // W: a watched character (wchars has race and mdl itself)
   // shortcut: Skyborne (race 95/96) has no model id we know, it keeps the picture; add it once Wowhead's viewer has one
   if (!m || !(+m.race >= 1 && +m.race <= 8) || !Array.isArray(it) || !it.length) return null;
   try { const t = document.createElement("canvas"); if (!(t.getContext("webgl2") || t.getContext("webgl"))) return null; } catch { return null; }
@@ -4008,6 +4009,16 @@ let raidOpen = "";
 const CONS_CAT = { flask: "Flask", elixir: "Elixir", food: "Food", other: "Other buffs", potion: "Potions" };
 const mmss = ms => `${Math.floor(ms / 6e4)}:${String(Math.floor(ms / 1e3) % 60).padStart(2, "0")}`;
 const parseCls = v => v >= 95 ? 4 : v >= 75 ? 3 : v >= 50 ? 2 : v >= 25 ? 1 : 0;
+// Two members logging the same night give two reports of the same pulls (same raid, overlapping times): keep the one with more pulls.
+function wlDedupe(list) {
+  const out = [];
+  for (const r of [...list].sort((a, b) => (b.fights?.length || 0) - (a.fights?.length || 0) || (a.at || 0) - (b.at || 0)))
+    if (!out.some(o => o.zone === r.zone && o.start < r.end && r.start < o.end)) out.push(r);
+  return out;
+}
+let rdPugs = false; // raid page: PUGs (not in the guild roster) folded away until asked for
+const wlGuild = n => !!guild?.members?.[String(n).toLowerCase().replace(/ /g, "-")];
+const pugBtn = (n, cols) => n ? `<tr><td class="l" colspan="${cols}"><button type="button" class="link" data-act="rdpug">${rdPugs ? "Hide" : "Show"} ${n} ${plural(n, "PUG", "PUGs", "PUGs")}</button></td></tr>` : "";
 const wlWho = n => { const s = n.toLowerCase().replace(/ /g, "-"); return guild?.members?.[s] ? `<button type="button" class="glink" data-act="gchar" data-id="${esc(s)}">${esc(n)}</button>` : esc(n); };
 function raidData(name) {
   const logs = wlogs.filter(r => r.zone === name && Array.isArray(r.fights)).sort((a, b) => a.start - b.start);
@@ -4061,8 +4072,8 @@ function logCard(r) {
       return `<div class="wl-boss"><b>${esc(fs[0].name)}</b> <span class="cap">${fs.length} ${plural(fs.length, "pull", "pulls", "pulls")}${k ? "" : `, best ${Math.min(...fs.map(f => f.pct)).toFixed(1)}% left`}</span>
         <div class="wl-pulls">${fs.map(f => f.kill ? `<span class="wl-pull kill">Kill ${mmss(f.d)}</span>` : `<span class="wl-pull" title="Wipe after ${mmss(f.d)}">${f.pct.toFixed(1)}%</span>`).join("")}</div>${
         k?.p?.length ? `<div class="scroll"><table class="ptab"><thead><tr><th>Player</th><th>Spec</th><th>DPS / HPS</th><th>Parse</th></tr></thead><tbody>${
-          k.p.map(([n, cls, spec, role, amt, pct]) => { const c = CLASSES.find(x => x.id === cls);
-            return `<tr><td>${c ? cdot(c) : ""}${wlWho(n)}</td><td>${esc(spec)}${role === "healers" ? " (heal)" : role === "tanks" ? " (tank)" : ""}</td><td class="hk">${fmtN(Math.round(amt))}</td><td>${pct == null ? `<span class="z">—</span>` : `<b class="pc-${parseCls(pct)}">${pct}</b>`}</td></tr>`; }).join("")}</tbody></table></div>` : ""}</div>`;
+          [...k.p].sort((a, b) => wlGuild(b[0]) - wlGuild(a[0])).filter(x => rdPugs || wlGuild(x[0])).map(([n, cls, spec, role, amt, pct]) => { const c = CLASSES.find(x => x.id === cls);
+            return `<tr><td>${c ? cdot(c) : ""}${wlWho(n)}</td><td>${esc(spec)}${role === "healers" ? " (heal)" : role === "tanks" ? " (tank)" : ""}</td><td class="hk">${fmtN(Math.round(amt))}</td><td>${pct == null ? `<span class="z">—</span>` : `<b class="pc-${parseCls(pct)}">${pct}</b>`}</td></tr>`; }).join("")}${pugBtn(k.p.filter(x => !wlGuild(x[0])).length, 4)}</tbody></table></div>` : ""}</div>`;
     }).join("")}</div>`;
 }
 function renderRaid() {
@@ -4106,7 +4117,8 @@ function renderRaid() {
     if (f.kill) for (const [n, , , role, , pct] of f.p || []) { const x = me(n); x.role = role; if (pct != null) x.parse.push(pct); (role === "healers" ? x.hps : x.dps).push(role === "healers" ? f.hps?.[n] : f.dps?.[n]); }
   }
   const avg = a => { a = a.filter(v => v != null); return a.length ? a.reduce((s, v) => s + v, 0) / a.length : null; };
-  const rows = Object.values(P).filter(x => x.pulls).sort((a, b) => a.cls.localeCompare(b.cls) || a.n.localeCompare(b.n));
+  const all = Object.values(P).filter(x => x.pulls).sort((a, b) => wlGuild(b.n) - wlGuild(a.n) || a.cls.localeCompare(b.cls) || a.n.localeCompare(b.n));
+  const pugN = all.filter(x => !wlGuild(x.n)).length, rows = rdPugs ? all : all.filter(x => wlGuild(x.n));
   const anyKill = rows.some(x => x.role), anyInt = rows.some(x => x.int);
   const pc = (x, c) => { const v = Math.round((x.cat[c] || 0) / x.pulls * 100); return v ? `<span class="cc" style="--p:${v}">${v}%</span>` : ""; };
   const cats = Object.keys(CONS_CAT).filter(c => rows.some(x => x.cat[c]));
@@ -4115,7 +4127,7 @@ function renderRaid() {
     rows.map(x => { const c = CLASSES.find(k => k.id === x.cls), heal = x.role === "healers", a = avg(heal ? x.hps : x.dps);
       return `<tr><td class="l">${c ? cdot(c) : ""}${wlWho(x.n)}</td><td class="hk">${x.il || `<span class="z">—</span>`}</td><td class="hk">${x.pulls}</td><td class="hk">${x.dead}</td><td class="hk">${x.first || ""}</td>${
         anyKill ? `<td class="hk">${a == null ? `<span class="z">—</span>` : fmtN(Math.round(a)) + (heal ? " HPS" : "")}</td><td>${x.parse.length ? `<b class="pc-${parseCls(Math.max(...x.parse))}">${Math.max(...x.parse)}</b>` : `<span class="z">—</span>`}</td>` : ""}${
-        anyInt ? `<td class="hk">${x.int || ""}</td>` : ""}${cats.map(k => `<td title="${esc([...x.names].filter(m => (cons[m] || "potion") === k).join(", "))}">${pc(x, k)}</td>`).join("")}</tr>`; }).join("")}</tbody></table></div>
+        anyInt ? `<td class="hk">${x.int || ""}</td>` : ""}${cats.map(k => `<td title="${esc([...x.names].filter(m => (cons[m] || "potion") === k).join(", "))}">${pc(x, k)}</td>`).join("")}</tr>`; }).join("")}${pugBtn(pugN, 5 + (anyKill ? 2 : 0) + (anyInt ? 1 : 0) + cats.length)}</tbody></table></div>
     <p class="gnote">Consumables: share of the player's pulls with that kind of buff active, found by buff name (hover for the names). Item level: the highest WCL saw in the last log. Died first: first death of a wipe.${anyInt ? " Interrupt casts are attempts (Kick, Pummel, Counterspell…), not confirmed interrupts." : " No interrupt casts in these logs."}</p>`;
   // deaths: what kills us
   const by = {}; for (const f of pulls) for (const [, , ab] of f.dead || []) by[ab || "Unknown"] = (by[ab || "Unknown"] || 0) + 1;
@@ -4789,7 +4801,7 @@ function renderGSheet() {
   const own = ownerOf(gOpen), last = glevels.reduce((a, d) => d.id > a ? d.id : a, "");
   const key = [gOpen, c.at, gach?.at, gzones[gOpen]?.at, grec[gOpen]?.at, last, Object.keys(gchars).map(s => s + ":" + (mem[s]?.level || "")).join(), Object.values(gcat).map(x => x.at).join(),
     fameAll.map(f => f.id + (f.deleted ? "-" : "+") + f.title + f.icon).join(), players.map(p => `${p.id}:${p.name}:${p.char || ""}+${altsOf(p).join("+")}`).join(),
-    auth?.player, auth?.admin, readOnly, offline, cTab, wList().join(), gtal?.at, talSet, wlogs.map(r => r.code + r.at).join()].join("|");
+    auth?.player, auth?.admin, readOnly, offline, cTab, wList().join(), gtal?.at, talSet, wlogs.map(r => r.code + r.at).join(), wranks[gOpen]?.at].join("|");
   if (key === gDrawn) return; // presence and other re-renders must not reload the images
   gDrawn = key;
   // keep open <details> and the focused control across the redraw (realtime updates, linking a character)
@@ -4851,9 +4863,9 @@ function renderGSheet() {
       <label class="cc-pick"><span class="seg-label">Another character</span><select id="cc-sel" aria-label="Open another character's card">${picker}</select></label>
       <label class="cc-pick cc-cmp"><span class="seg-label">Compare with</span><select id="cc-cmp" aria-label="Compare with another character">${cmpPicker}</select></label>
     </div>
-    <div class="cc-tabs"><div class="seg" role="group" aria-label="Card section">${[["main", "Character"], ["tal", "Talents"], ["prog", "Day by day"], ...(W ? [] : [["raid", "Raids"]])].map(([v, t]) =>
+    <div class="cc-tabs"><div class="seg" role="group" aria-label="Card section">${[["main", "Character"], ["tal", "Talents"], ["prog", "Day by day"], ...(!W || wranks[gOpen] ? [["raid", "Raids"]] : [])].map(([v, t]) =>
       `<button type="button" data-act="ctab" data-v="${v}" aria-pressed="${cTab === v}">${t}</button>`).join("")}</div></div>
-    ${cTab === "prog" ? `<div id="cc-prog"></div>` : cTab === "tal" ? `<div id="cc-tal"></div>` : cTab === "raid" && !W ? `<div id="cc-raid"></div>` : `<div class="cc-top">
+    ${cTab === "prog" ? `<div id="cc-prog"></div>` : cTab === "tal" ? `<div id="cc-tal"></div>` : cTab === "raid" && (!W || wranks[gOpen]) ? `<div id="cc-raid"></div>` : `<div class="cc-top">
       <div class="cc-left">
         <div class="gdoll"><div class="gcol">${G_LEFT.map(slot).join("")}</div>
           <div class="gfig">${bimg(c.img) ? `<button type="button" class="gfig-btn" data-act="zoom" data-slug="${esc(gOpen)}" data-src="${bimg(c.img)}" aria-label="Open the character full screen"><img src="${bimg(c.img)}" alt="${esc(name)}: character appearance"></button><button type="button" class="g3d-full" data-act="zoom" data-slug="${esc(gOpen)}" data-src="${bimg(c.img)}" aria-label="3D model full screen" title="Full screen">⤢</button>` : `<p>Blizzard hasn't rendered this character yet. The picture usually appears within a few hours.</p>`}</div>
@@ -4885,7 +4897,7 @@ function renderGSheet() {
   box.querySelector(".cc-side [aria-current]")?.scrollIntoView({ block: "nearest" });
   for (const d of box.querySelectorAll("details[data-k]")) if (opened.includes(d.dataset.k)) d.open = true;
   if (refocus) box.querySelector(refocus)?.focus();
-  if (cTab === "prog") cardProgress(box, gOpen); else if (cTab === "tal") cardTalents(box, gOpen); else if (cTab === "raid" && !W) cardRaids(box, gOpen); else card3d(box, gOpen);
+  if (cTab === "prog") cardProgress(box, gOpen); else if (cTab === "tal") cardTalents(box, gOpen); else if (cTab === "raid" && !W) cardRaids(box, gOpen); else if (cTab === "raid" && wranks[gOpen]) cardRaidsW(box, gOpen); else card3d(box, gOpen);
 }
 // Card tab «Raids»: this character in the Warcraft Logs reports (by name; personal logs, so only nights someone logged).
 function cardRaids(box, slug) {
@@ -5123,7 +5135,7 @@ let stDrawn = "";
 function renderStreamers() {
   const el = $("#st-box");
   if (view !== "streamers") return;
-  const ws = wList(), key = [ws.map(id => id + ":" + wchars[id].at).join(), auth?.admin, readOnly].join("|");
+  const ws = wList(), key = [ws.map(id => id + ":" + wchars[id].at + ":" + (wranks[id]?.at || "")).join(), auth?.admin, readOnly].join("|");
   if (key === stDrawn && el.childElementCount) return;
   stDrawn = key;
   const head = `<div class="panel-head"><h2 id="h-st">Streamers and friends</h2><span class="cap">Characters outside the guild, Blizzard API data, updated hourly</span></div>`;
@@ -5140,7 +5152,7 @@ function renderStreamers() {
     return `<a class="stcard" href="#char/${encodeURIComponent(id)}" style="--cc:${cls ? cls.color : "var(--gold)"}">
       <span class="cc-av">${bimg(w.avatar) ? `<img src="${bimg(w.avatar)}" alt="" loading="lazy">` : ""}</span>
       <span class="st-who"><b>${esc(w.label || wName(w))}</b><small>${esc(wName(w))} · ${esc((w.region || "").toUpperCase())}${w.ruleset ? " " + esc(w.ruleset) : ""}${w.faction ? " · " + (w.faction === "HORDE" ? "Horde" : "Alliance") : ""}</small>
-        <small>${esc(BRACE[+w.race] || "")} <span class="tint">${esc(BCLS[+w.cls] || "")}</span>${specText(w.sp) ? " · " + specText(w.sp) : ""}</small></span>
+        <small>${esc(BRACE[+w.race] || "")} <span class="tint">${esc(BCLS[+w.cls] || "")}</span>${specText(w.sp) ? " · " + specText(w.sp) : ""}</small>${wRaidLine(id)}</span>
       <span class="st-lv"><b>${+w.level || "?"}</b><small>level${g ? ` · <span class="up">+${g} in 7 days</span>` : ""}</small></span>
       <span class="st-nums">${[["ilvl", w.ilvl], ["GS", gs], ["HK", w.pvp?.hk], ["Deaths", astOf(w, "Total deaths")]].filter(([, v]) => v != null)
         .map(([k, v]) => `<span><small>${k}</small><b>${fmtN(v)}</b></span>`).join("")}</span></a>`;
@@ -5158,6 +5170,29 @@ function renderStreamers() {
   el.innerHTML = head + `<div class="stgrid">${list.map(card).join("")}</div>`
     + `<p class="gnote">Click a character to open their card: gear, talents, day-by-day progress and a comparison with someone from the guild.</p>`
     + chart + watchAdminHtml(false);
+}
+// Raids of a watched character from Warcraft Logs (wranks, scripts/wcl.py --watch): bosses killed per raid and the best average parse.
+const wKilled = z => z.b.filter(b => b[1]).length;
+function wRaidLine(id) {
+  const r = wranks[id]; if (!r) return "";
+  const zs = RAIDS.map(R => [R, r.z?.[R.name]]).filter(x => x[1]);
+  if (!zs.length) return `<small class="z">Warcraft Logs: no raid kills yet</small>`;
+  return `<small>${zs.map(([R, z]) => `${esc(R.name)} <b>${wKilled(z)}/${z.b.length}</b>${z.best != null ? ` · <b class="pc-${parseCls(z.best)}">${Math.round(z.best)}</b>` : ""}`).join(" · ")}</small>`;
+}
+function cardRaidsW(box, id) {
+  const el = box.querySelector("#cc-raid"), r = wranks[id]; if (!el || !r) return;
+  const day = t => { const d = new Date(t); return `${d.getDate()} ${MON[d.getMonth()]}`; }, dash = `<span class="z">—</span>`;
+  const zs = RAIDS.map(R => [R, r.z?.[R.name]]).filter(x => x[1]);
+  const pc = v => v == null ? dash : `<b class="pc-${parseCls(v)}">${Math.round(v)}</b>`;
+  const tiles = cTiles([["Raids with kills", zs.length], ["Bosses killed", zs.reduce((a, [, z]) => a + wKilled(z), 0)],
+    ["Best average parse", zs.length ? pc(Math.max(...zs.map(([, z]) => z.best || 0))) : null], ["Logged raids (latest)", r.rep?.length || 0]]);
+  const tabs = zs.map(([R, z]) => `<h3 class="sub">${esc(R.name)} <span class="cap">${wKilled(z)} / ${z.b.length} bosses · by ${z.m.toUpperCase()} · best average ${z.best != null ? Math.round(z.best) : "—"}${z.med != null ? `, median ${Math.round(z.med)}` : ""}</span></h3>
+    <div class="scroll"><table class="ptab rdtab"><thead><tr><th class="l">Boss</th><th>Kills</th><th>Best parse</th><th>Best ${z.m.toUpperCase()}</th><th>Fastest kill</th></tr></thead><tbody>${
+      z.b.map(([n, k, p, f, a]) => `<tr${k ? "" : ` class="z"`}><td class="l">${k ? `<b>${esc(n)}</b>` : esc(n)}</td><td class="hk">${k || ""}</td><td>${k ? pc(p) : dash}</td><td class="hk">${k && a ? fmtN(Math.round(a)) : dash}</td><td class="hk">${k && f ? mmss(f) : dash}</td></tr>`).join("")}</tbody></table></div>`).join("");
+  const reps = (r.rep || []).length ? `<h3 class="sub">Latest logs</h3><div class="scroll"><table class="ptab rdtab"><tbody>${r.rep.map(([c, t, zn, st]) =>
+    `<tr><td class="l">${day(st)}</td><td class="l"><a href="https://forever.warcraftlogs.com/reports/${encodeURIComponent(c)}" target="_blank" rel="noopener">${esc(t)}</a></td><td class="l cm">${esc(zn)}</td></tr>`).join("")}</tbody></table></div>` : "";
+  el.innerHTML = tiles + (tabs || `<p class="empty">No raid kills on Warcraft Logs yet.</p>`) + reps
+    + `<p class="gnote">From Warcraft Logs, updated by the site: only fights someone logged. Parse: WCL's percentile for the spec; healers by HPS. <a href="https://forever.warcraftlogs.com/character/id/${+r.wid}" target="_blank" rel="noopener">Open on Warcraft Logs ↗</a></p>`;
 }
 // Item tooltip like the armory's: name in the quality colour, item level, then the lines the server prepared (bnet_item_tip).
 function gTipShow(el) {
@@ -6093,7 +6128,8 @@ async function boot() {
   db.collection("gchars").onSnapshot(snap => { gchars = Object.fromEntries(snap.docs.map(d => [d.id, d.data()])); renderLater(); }, () => {});
   db.doc("gtalents/forever").onSnapshot(sn => { gtal = sn.exists ? sn.data() : null; renderLater(); }, () => {});
   db.collection("wchars").onSnapshot(snap => { wchars = Object.fromEntries(snap.docs.map(d => [d.id, d.data()])); renderLater(); }, () => {});
-  db.collection("wlogs").onSnapshot(snap => { wlogs = snap.docs.map(d => d.data()); renderLater(); }, () => {});
+  db.collection("wlogs").onSnapshot(snap => { wlogs = wlDedupe(snap.docs.map(d => d.data())); renderLater(); }, () => {});
+  db.collection("wranks").onSnapshot(snap => { wranks = Object.fromEntries(snap.docs.map(d => [d.id, d.data()])); renderLater(); }, () => {});
   db.collection("glevels").onSnapshot(snap => { glevels = snap.docs.map(d => ({ id: d.id, ...d.data() })); renderLater(); }, () => {});
   db.doc("meta/settings").onSnapshot(s => {
     settings = { size: s.exists && s.data().size === 10 ? 10 : 5 };

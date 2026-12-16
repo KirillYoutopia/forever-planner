@@ -1,5 +1,12 @@
 # Phase handoff
 
+## 2026-12-16: streamers on Warcraft Logs, PUGs folded (branch `wcl-watch`, built on `watch-3d` / PR #65)
+- WCL key opted into the new rate limits (owner, 2026-12-16): the Forever API (forever.warcraftlogs.com) now answers; limits 1000 request points and 250 "database" points an hour. Character lookups use server slug `pvp` and the full "Name Surname".
+- `scripts/wcl.py --watch`: per wchars character, zoneRankings for zones 3001/3002/3003 (DPS; also HPS for classes that can heal), latest 10 reports → `wcl_char_put` → docs `wranks/{wchars id}`. ~4 database points per zoneRankings, so one run covers ~12 characters; it stops cleanly at the limit and the next run starts with the oldest. Workflow: Actions → Warcraft Logs → `watch` checkbox (GitHub secrets WCL_CLIENT_ID / WCL_CLIENT_SECRET still to be added).
+- Page: `wRaidLine()` on streamer cards, `cardRaidsW()` card tab. Raid page: `rdPugs` / `wlGuild()` / `pugBtn()` fold PUGs (not in the roster) in the player table and the kill tables.
+- Verified: selftest; a real dry run of 10 characters (then the database points ran out); headless Chrome 375px with fake wranks and the stored logs, no console errors. Not verified: the live write (needs the SQL and AH_SECRET).
+- Duplicate logs (two members logging one night): wcl.py skips a new report whose zone and times overlap a stored one (`dup_of`); the page keeps the one with more pulls (`wlDedupe`, in the wlogs listener). `kaJ9KVFfrmdn4pyc` is such a duplicate of nBrNtW3JgPHZ1yVG (49 s apart) and is deliberately not loaded.
+
 ## 2026-12-16: raid fame and the card «Raids» tab (branch `raid-fame`)
 - `raidFame(add)` (called from `fameCands()`): ids `wfk_<encounter>` first kill, `wfl_<encounter>` flawless (pull with empty `dead`), `wkill1_<pid>`, `wpar50_<pid>` / `wpar75_<pid>` (WCL colour boundaries; the owner said 90+ is unrealistic), `wclear_<raidId>`. Only characters owned by a player (`logOwner()`: p.char / alts), so PUGs never get entries. `raidCatalog()` feeds "Can be earned". Written once by `syncFame()` like the other auto entries.
 - Card tab «Raids» (`cardRaids()`, guild characters only, not watched ones): matched by character name in `wlogs`.
