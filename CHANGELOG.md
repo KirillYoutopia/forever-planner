@@ -3,6 +3,7 @@
 ## 2026-12-16 (Overview, raids per lockout)
 
 - New «Overview» page (menu): members, level 60s, average item level, who was online in 14 days; classes (with a level-60 filter), races, level brackets, gender, guild size over time, recent joins and leaves, and the Guild Journey: launch, raid opening, every first boss kill, today and the (guessed) Hardcore start.
+- Overview has the old dashboard's tabs: Activity (when everyone was last online, by weekday and hour), Health (30-day pulse, item levels that stopped growing, PvP this week) and Gear (level 60s: enchants, GearScore, missing enchants per character).
 - «Raids» shows raid nights per day as a chart, split by weekly lockout.
 
 ## 2026-12-16 (streamers' raids, PUGs folded)
