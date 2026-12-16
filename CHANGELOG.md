@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-16 (fix)
+
+- Fixed: some pages (Raids, Hall of Fame and others) opened empty from the menu until you reloaded.
+
 ## 2026-12-16 (raid achievements and your raids)
 
 - Hall of Fame gets permanent entries from the raid logs: the guild's first kill of each boss (and on which pull), flawless kills with no deaths, each player's first raid boss kill, parses of 50+ (blue) and 75+ (purple), and a raid fully cleared. "Can be earned" shows how far each one is.

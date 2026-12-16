@@ -5965,9 +5965,9 @@ function applyView() {
   if (view === "streamers") { stDrawn = ""; renderStreamers(); }
   if (view === "guild") renderGuild(); // the chart is sized from its container, which has no width while hidden
   if (view === "pvp") renderPvp();
-  if (view === "raidprep") renderAttune();
   if (view === "ah") { ahItemDrawn = ahDrawn = ""; renderAh(); } // the chart is sized from its container
   if (view === "admin") { adm.loaded = false; renderAdmin(); } // fresh numbers each time the page opens
+  renderLater(); // sections drawn only while their page is open (view === …) would stay empty or stale until the next data change
 }
 function menu(on) { // phone "More" sheet; on wide screens the sidebar is always shown and this only resets state
   const was = $("#side").classList.contains("open");
