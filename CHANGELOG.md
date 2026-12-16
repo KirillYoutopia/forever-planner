@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-17 (Raid detail)
+
+- Every raid night has its own «Raid detail» page (from a raid's page, "Raid detail →" on a night, or pick a night from the list): who came (guild and PUGs), roles, damage and healing over the night, best parse, deaths, item level, flask/elixir and food, the bosses of that night and a death timeline. A raid's own page stays the overview of the raid as a place, over every night.
+
 ## 2026-12-16 (Overview, raids per lockout)
 
 - New «Overview» page (menu): members, level 60s, average item level, who was online in 14 days; classes (with a level-60 filter), races, level brackets, gender, guild size over time, recent joins and leaves, and the Guild Journey: launch, raid opening, every first boss kill, today and the (guessed) Hardcore start.
