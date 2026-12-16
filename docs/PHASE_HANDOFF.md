@@ -1,6 +1,11 @@
 # Phase handoff
 
-## 2026-12-16: What's new page (branch `whats-new`)
+## 2026-12-16: raid fame and the card «Raids» tab (branch `raid-fame`)
+- `raidFame(add)` (called from `fameCands()`): ids `wfk_<encounter>` first kill, `wfl_<encounter>` flawless (pull with empty `dead`), `wkill1_<pid>`, `wpar50_<pid>` / `wpar75_<pid>` (WCL colour boundaries; the owner said 90+ is unrealistic), `wclear_<raidId>`. Only characters owned by a player (`logOwner()`: p.char / alts), so PUGs never get entries. `raidCatalog()` feeds "Can be earned". Written once by `syncFame()` like the other auto entries.
+- Card tab «Raids» (`cardRaids()`, guild characters only, not watched ones): matched by character name in `wlogs`.
+- Verified: headless Chrome at 375 and 1280 px with the two Barrow Deeps logs injected, no console errors; fame candidates and card numbers checked by hand. Not verified: the actual `fame` writes (need a logged-in session on the live site).
+
+## 2026-12-16: What's new page (merged, PR #61)
 
 - `#changes` (view "changes", `renderChanges()`), logged-in only (menu item `#nav-changes` with a badge of entries new since
   the last visit, localStorage `wf-seen-changes`; link in the account bar). Renders CHANGELOG.md fetched from the site itself,

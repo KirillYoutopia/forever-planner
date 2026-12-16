@@ -2619,7 +2619,39 @@ function fameCands() {
     const prim = PROFS.filter(x => x.type !== "second" && p.profs?.[x.id]).length;
     if (prim >= 2 && PROFS.filter(x => x.type === "second").every(x => p.profs?.[x.id])) add(`jack_${p.id}`, p.id, "Jack of all trades: 2 primary and all secondary professions", "inv_misc_book_09");
   }
+  raidFame(add);
   return out;
+}
+// From the Warcraft Logs reports (wlogs, lazy: only when a page that loads them is open). Dated with the kill itself.
+// A log character counts for the player whose main or twink it is (PUGs never do).
+function logOwner() {
+  const slugOf = {}; for (const [s, m] of Object.entries(guild?.members || {})) slugOf[`${m.name}${m.surname ? " " + m.surname : ""}`.toLowerCase()] = s;
+  const own = {}; for (const p of players) for (const s of [p.char, ...altsOf(p)]) if (s) own[s] ??= p.id;
+  return n => own[slugOf[String(n).toLowerCase()]] || null;
+}
+const PARSE_FAME = [[50, "wpar50", "Parse 50+ (blue)", "inv_misc_gem_sapphire_02"], [75, "wpar75", "Parse 75+ (purple)", "inv_misc_gem_amethyst_02"]]; // WCL colours: blue from 50, purple from 75
+function raidFame(add) {
+  if (!wlogs.length) return;
+  const pid = logOwner(), done = new Set();
+  const kills = wlogs.filter(r => Array.isArray(r.fights)).flatMap(r => r.fights.filter(f => f.kill).map(f => ({ ...f, r, at: r.start + f.s + f.d })))
+    .sort((a, b) => a.at - b.at);
+  for (const f of kills) {
+    if (!done.has("k" + f.enc)) {
+      done.add("k" + f.enc);
+      const tries = wlogs.flatMap(r => (r.fights || []).filter(x => x.enc === f.enc).map(x => r.start + x.s)).filter(t => t <= f.at).length;
+      add(`wfk_${f.enc}`, "", `First kill: ${f.name} (pull ${tries})`, "achievement_boss_ragnaros", f.at);
+    }
+    if (Array.isArray(f.dead) && !f.dead.length && !done.has("f" + f.enc)) { done.add("f" + f.enc); add(`wfl_${f.enc}`, "", `Flawless: ${f.name} with no deaths`, "spell_holy_divineintervention", f.at); }
+    for (const [n, , , , , pct] of f.p || []) {
+      const id = pid(n); if (!id) continue;
+      if (!done.has("p1" + id)) { done.add("p1" + id); add(`wkill1_${id}`, id, `First raid boss kill: ${f.name}`, "inv_sword_39", f.at); }
+      for (const [min, key, title, icon] of PARSE_FAME) if (pct >= min && !done.has(key + id)) { done.add(key + id); add(`${key}_${id}`, id, `${title}: ${pct} on ${f.name}`, icon, f.at); }
+    }
+  }
+  for (const R of RAIDS) {
+    const d = raidData(R.name), last = d.bosses.map(b => b.pulls.find(f => f.kill)?.at);
+    if (d.bosses.length && last.every(Boolean)) add(`wclear_${R.id}`, "", `${R.name} cleared: every boss down`, "achievement_dungeon_gloryoftheraider", Math.max(...last));
+  }
 }
 const CAL4 = Array.from({ length: 28 }, (_, i) => new Date(Date.UTC(2026, 10, 4 + i)).toISOString().slice(0, 10)); // first 4 weeks from release
 const WEEK1 = Array.from({ length: 7 }, (_, i) => new Date(Date.UTC(2026, 10, 4 + i)).toISOString().slice(0, 10));
@@ -2664,7 +2696,17 @@ function fameCatalog() {
     P("drwin1", "First Roll to Death win", "inv_misc_dice_01", ""),
     P("drwin5", "Lucky: 5 Roll to Death wins", "inv_misc_coin_01", `best: ${Math.max(0, ...players.map(p => fin.filter(g => g.winner === p.id).length))}`),
     P("drlose3", "Debtor: 3 losses in a row", "inv_misc_bone_skull_01", ""),
+    ...raidCatalog(G, P),
   ];
+}
+function raidCatalog(G, P) {
+  if (!wlogs.length) return [];
+  const pid = logOwner(), best = {};
+  for (const r of wlogs) for (const f of r.fights || []) if (f.kill) for (const [n, , , , , pct] of f.p || []) { const id = pid(n); if (id && pct != null) best[id] = Math.max(best[id] ?? 0, pct); }
+  const top = Math.max(0, ...Object.values(best));
+  return [...RAIDS.flatMap(R => { const d = raidData(R.name); return d.logs.length ? [G(`wclear_${R.id}`, `${R.name} cleared`, "achievement_dungeon_gloryoftheraider", `${d.bosses.filter(b => b.pulls.some(f => f.kill)).length}/${d.bosses.length}`)] : []; }),
+    P("wkill1", "First raid boss kill", "inv_sword_39", ""),
+    ...PARSE_FAME.map(([min, key, title, icon]) => P(key, title, icon, `best: ${top || "—"}`))];
 }
 function syncFame() {
   if (!dbRef || !auth || auth.mustChange || !loaded || !["fame", "bets", "rolls", "goals", "tasks"].every(c => got.has(c))) return;
@@ -4681,7 +4723,7 @@ function renderGSheet() {
   const own = ownerOf(gOpen), last = glevels.reduce((a, d) => d.id > a ? d.id : a, "");
   const key = [gOpen, c.at, gach?.at, gzones[gOpen]?.at, grec[gOpen]?.at, last, Object.keys(gchars).map(s => s + ":" + (mem[s]?.level || "")).join(), Object.values(gcat).map(x => x.at).join(),
     fameAll.map(f => f.id + (f.deleted ? "-" : "+") + f.title + f.icon).join(), players.map(p => `${p.id}:${p.name}:${p.char || ""}+${altsOf(p).join("+")}`).join(),
-    auth?.player, auth?.admin, readOnly, offline, cTab, wList().join(), gtal?.at, talSet].join("|");
+    auth?.player, auth?.admin, readOnly, offline, cTab, wList().join(), gtal?.at, talSet, wlogs.map(r => r.code + r.at).join()].join("|");
   if (key === gDrawn) return; // presence and other re-renders must not reload the images
   gDrawn = key;
   // keep open <details> and the focused control across the redraw (realtime updates, linking a character)
@@ -4743,9 +4785,9 @@ function renderGSheet() {
       <label class="cc-pick"><span class="seg-label">Another character</span><select id="cc-sel" aria-label="Open another character's card">${picker}</select></label>
       <label class="cc-pick cc-cmp"><span class="seg-label">Compare with</span><select id="cc-cmp" aria-label="Compare with another character">${cmpPicker}</select></label>
     </div>
-    <div class="cc-tabs"><div class="seg" role="group" aria-label="Card section">${[["main", "Character"], ["tal", "Talents"], ["prog", "Day by day"]].map(([v, t]) =>
+    <div class="cc-tabs"><div class="seg" role="group" aria-label="Card section">${[["main", "Character"], ["tal", "Talents"], ["prog", "Day by day"], ...(W ? [] : [["raid", "Raids"]])].map(([v, t]) =>
       `<button type="button" data-act="ctab" data-v="${v}" aria-pressed="${cTab === v}">${t}</button>`).join("")}</div></div>
-    ${cTab === "prog" ? `<div id="cc-prog"></div>` : cTab === "tal" ? `<div id="cc-tal"></div>` : `<div class="cc-top">
+    ${cTab === "prog" ? `<div id="cc-prog"></div>` : cTab === "tal" ? `<div id="cc-tal"></div>` : cTab === "raid" && !W ? `<div id="cc-raid"></div>` : `<div class="cc-top">
       <div class="cc-left">
         <div class="gdoll"><div class="gcol">${G_LEFT.map(slot).join("")}</div>
           <div class="gfig">${bimg(c.img) ? `<button type="button" class="gfig-btn" data-act="zoom" data-slug="${esc(gOpen)}" data-src="${bimg(c.img)}" aria-label="Open the character full screen"><img src="${bimg(c.img)}" alt="${esc(name)}: character appearance"></button><button type="button" class="g3d-full" data-act="zoom" data-slug="${esc(gOpen)}" data-src="${bimg(c.img)}" aria-label="3D model full screen" title="Full screen">⤢</button>` : `<p>Blizzard hasn't rendered this character yet. The picture usually appears within a few hours.</p>`}</div>
@@ -4777,7 +4819,53 @@ function renderGSheet() {
   box.querySelector(".cc-side [aria-current]")?.scrollIntoView({ block: "nearest" });
   for (const d of box.querySelectorAll("details[data-k]")) if (opened.includes(d.dataset.k)) d.open = true;
   if (refocus) box.querySelector(refocus)?.focus();
-  if (cTab === "prog") cardProgress(box, gOpen); else if (cTab === "tal") cardTalents(box, gOpen); else card3d(box, gOpen);
+  if (cTab === "prog") cardProgress(box, gOpen); else if (cTab === "tal") cardTalents(box, gOpen); else if (cTab === "raid" && !W) cardRaids(box, gOpen); else card3d(box, gOpen);
+}
+// Card tab «Raids»: this character in the Warcraft Logs reports (by name; personal logs, so only nights someone logged).
+function cardRaids(box, slug) {
+  const el = box.querySelector("#cc-raid"); if (!el) return;
+  const me = gName(slug).toLowerCase(), isMe = n => String(n).toLowerCase() === me;
+  const logs = wlogs.filter(r => Array.isArray(r.fights)).sort((a, b) => a.start - b.start);
+  if (!logs.length) { el.innerHTML = `<p class="empty">${wlogs.length || got.has("wlogs") ? "No raid logs yet." : "Loading…"}</p>`; return; }
+  const nights = [], boss = {};
+  let role = "";
+  for (const r of logs) {
+    const cons = r.cons || {}, n = { r, pulls: 0, kills: 0, dead: 0, amt: [], pct: [], fe: 0, food: 0 };
+    const name = Object.keys(r.il || {}).find(isMe) || Object.keys(r.cls || {}).find(isMe);
+    for (const f of r.fights) {
+      const nm = [...Object.keys(f.dps || {}), ...Object.keys(f.hps || {}), ...(f.p || []).map(x => x[0])].find(isMe);
+      if (!nm) continue;
+      const b = boss[f.name] ??= { n: f.name, kills: 0, pulls: 0, dead: 0, pct: [], amt: [] };
+      n.pulls++; b.pulls++;
+      const d = (f.dead || []).filter(x => isMe(x[0])).length; n.dead += d; b.dead += d;
+      const c = (f.c?.[nm] || []).map(m => cons[m] || "potion"); n.fe += c.includes("flask") || c.includes("elixir"); n.food += c.includes("food");
+      if (f.kill) {
+        n.kills++; b.kills++;
+        const row = (f.p || []).find(x => isMe(x[0]));
+        if (row) { role = row[3]; if (row[5] != null) { n.pct.push(row[5]); b.pct.push(row[5]); } n.amt.push(row[4]); b.amt.push(row[4]); }
+      }
+    }
+    n.il = name ? r.il?.[name] : null;
+    nights.push(n);
+  }
+  const went = nights.filter(n => n.pulls), avg = a => a.length ? a.reduce((s, v) => s + v, 0) / a.length : null;
+  if (!went.length) { el.innerHTML = `<p class="empty">Not in any of the ${logs.length} raid ${plural(logs.length, "log", "logs", "logs")} so far. Logs are personal for now: a night only shows if someone logged it.</p>`; return; }
+  const all = k => went.flatMap(n => n[k]), pct = all("pct"), unit = role === "healers" ? "HPS" : "DPS";
+  const pc = v => v == null ? `<span class="z">—</span>` : `<b class="pc-${parseCls(v)}">${Math.round(v)}</b>`;
+  const dash = `<span class="z">—</span>`, day = t => { const d = new Date(t); return `${d.getDate()} ${MON[d.getMonth()]}`; };
+  const pulls = went.reduce((s, n) => s + n.pulls, 0), dead = went.reduce((s, n) => s + n.dead, 0);
+  const tiles = cTiles([["Raid nights", `${went.length} of ${logs.length}`], ["Attendance", Math.round(went.length / logs.length * 100) + "%"],
+    ["Boss kills", went.reduce((s, n) => s + n.kills, 0)], ["Pulls", pulls], ["Deaths", `${dead} · ${(dead / pulls).toFixed(1)} per pull`],
+    ["Best parse", pct.length ? pc(Math.max(...pct)) : null], ["Average parse", pct.length ? pc(avg(pct)) : null], ["Item level (logs)", went.at(-1).il || null]]);
+  const bossTab = `<h3 class="sub">Bosses</h3><div class="scroll"><table class="ptab rdtab"><thead><tr><th class="l">Boss</th><th>Kills</th><th>Pulls</th><th>Best parse</th><th>Average parse</th><th>Best ${unit}</th><th>Deaths</th></tr></thead><tbody>${
+    Object.values(boss).map(b => `<tr><td class="l"><b>${esc(b.n)}</b></td><td class="hk">${b.kills || ""}</td><td class="hk">${b.pulls}</td><td>${b.pct.length ? pc(Math.max(...b.pct)) : dash}</td><td>${b.pct.length ? pc(avg(b.pct)) : dash}</td>
+      <td class="hk">${b.amt.length ? fmtN(Math.round(Math.max(...b.amt))) : dash}</td><td class="hk">${b.dead || ""}</td></tr>`).join("")}</tbody></table></div>`;
+  const nightTab = `<h3 class="sub">Night by night</h3><div class="scroll"><table class="ptab rdtab"><thead><tr><th class="l">Night</th><th class="l">Raid</th><th>Pulls</th><th>Kills</th><th>Deaths</th><th>${unit} on kills</th><th>Parse</th><th>Item level</th><th>Flask / elixir</th><th>Food</th></tr></thead><tbody>${
+    [...nights].reverse().map(n => n.pulls ? `<tr><td class="l"><a href="https://forever.warcraftlogs.com/reports/${encodeURIComponent(n.r.code)}" target="_blank" rel="noopener">${day(n.r.start)}</a></td><td class="l">${esc(n.r.zone)}</td>
+      <td class="hk">${n.pulls}</td><td class="hk">${n.kills || ""}</td><td class="hk">${n.dead || ""}</td><td class="hk">${n.amt.length ? fmtN(Math.round(avg(n.amt))) : dash}</td><td>${n.pct.length ? pc(avg(n.pct)) : dash}</td>
+      <td class="hk">${n.il || dash}</td><td>${Math.round(n.fe / n.pulls * 100)}%</td><td>${Math.round(n.food / n.pulls * 100)}%</td></tr>`
+      : `<tr class="z"><td class="l">${day(n.r.start)}</td><td class="l">${esc(n.r.zone)}</td><td colspan="8" class="l"><span class="z">not in this log</span></td></tr>`).join("")}</tbody></table></div>`;
+  el.innerHTML = tiles + bossTab + nightTab + `<p class="gnote">From Warcraft Logs, matched by character name. Parse: WCL's percentile for the spec (by ${unit}). Attendance counts only nights that were logged. Consumables are found by buff name.</p>`;
 }
 // Two characters side by side (#cmp/<id>/<id>): the card's numbers as mirrored bars, and their day-by-day lines on one chart.
 // An id is a guild character's slug, or "<region>.<slug>" for a character outside the guild (wchars: streamers, friends).
@@ -5794,7 +5882,7 @@ function wantLazy() { // big collections, fetched when a page that uses them ope
   if (["recipes", "char", "cmp", "ah"].includes(view)) dbRef?.want?.("gcat");
   if (view === "char" || view === "cmp") dbRef?.want?.("gtalents");
   if (["char", "cmp", "streamers"].includes(view)) dbRef?.want?.("wchars");
-  if (["raids", "raid", "fame", "changes"].includes(view)) dbRef?.want?.("wlogs");
+  if (["raids", "raid", "fame", "changes", "char"].includes(view)) dbRef?.want?.("wlogs");
 }
 // pages without their own menu item, by the item that holds them (merged pages are tabs: .vtabs)
 const NAV_TOP = { raid: "raids", dungeon: "dungeons", cmp: "char", guild: "home", bets: "tavern", soon: "calendar", plan: "calendar" };
