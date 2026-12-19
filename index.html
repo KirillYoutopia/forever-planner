@@ -1317,6 +1317,10 @@ select, .add input, .rtools input, .rf select, .rf input { border-radius: var(--
 .rbars i.k { background: var(--healer); }
 .rbars i.n { margin-left: 6px; }
 .rdtab td.l, .rdtab th.l { text-align: left; }
+.crz { display: flex; align-items: center; gap: 10px; margin: 18px 0 8px; }
+.crz img { width: 40px; height: 40px; border-radius: var(--radius-sm); object-fit: cover; }
+.crz-p { margin-left: auto; font-variant-numeric: tabular-nums; color: var(--muted); }
+.ptrend { vertical-align: middle; } .ptrend polyline { fill: none; stroke: currentColor; stroke-width: 1.5; opacity: .6; } .ptrend circle { fill: currentColor; }
 .rdtab td.cm { font-size: 12px; color: var(--muted); }
 .rdtab .cc { display: inline-block; min-width: 34px; padding: 1px 6px; border-radius: var(--radius-sm); background: color-mix(in srgb, var(--healer) calc(var(--p) * .4%), transparent); }
 .rdeath { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -5135,14 +5139,15 @@ function cardRaids(box, slug) {
     for (const f of r.fights) {
       const nm = [...Object.keys(f.dps || {}), ...Object.keys(f.hps || {}), ...(f.p || []).map(x => x[0])].find(isMe);
       if (!nm) continue;
-      const b = boss[f.name] ??= { n: f.name, kills: 0, pulls: 0, dead: 0, pct: [], amt: [] };
+      const b = boss[f.name] ??= { n: f.name, kills: 0, pulls: 0, dead: 0, pct: [], amt: [], fast: 0, ser: [] };
       n.pulls++; b.pulls++;
       const d = (f.dead || []).filter(x => isMe(x[0])).length; n.dead += d; b.dead += d;
       const c = (f.c?.[nm] || []).map(m => cons[m] || "potion"); n.fe += c.includes("flask") || c.includes("elixir"); n.food += c.includes("food");
       if (f.kill) {
         n.kills++; b.kills++;
         const row = (f.p || []).find(x => isMe(x[0]));
-        if (row) { role = row[3]; if (row[5] != null) { n.pct.push(row[5]); b.pct.push(row[5]); } n.amt.push(row[4]); b.amt.push(row[4]); }
+        b.fast = b.fast ? Math.min(b.fast, f.d) : f.d;
+        if (row) { role = row[3]; if (row[5] != null) { n.pct.push(row[5]); b.pct.push(row[5]); b.ser.push(row[5]); } n.amt.push(row[4]); b.amt.push(row[4]); }
       }
     }
     n.il = name ? r.il?.[name] : null;
@@ -5157,9 +5162,24 @@ function cardRaids(box, slug) {
   const tiles = cTiles([["Raid nights", `${went.length} of ${logs.length}`], ["Attendance", Math.round(went.length / logs.length * 100) + "%"],
     ["Boss kills", went.reduce((s, n) => s + n.kills, 0)], ["Pulls", pulls], ["Deaths", `${dead} · ${(dead / pulls).toFixed(1)} per pull`],
     ["Best parse", pct.length ? pc(Math.max(...pct)) : null], ["Average parse", pct.length ? pc(avg(pct)) : null], ["Item level (logs)", went.at(-1).il || null]]);
-  const bossTab = `<h3 class="sub">Bosses</h3><div class="scroll"><table class="ptab rdtab"><thead><tr><th class="l">Boss</th><th>Kills</th><th>Pulls</th><th>Best parse</th><th>Average parse</th><th>Best ${unit}</th><th>Deaths</th></tr></thead><tbody>${
-    Object.values(boss).map(b => `<tr><td class="l"><b>${esc(b.n)}</b></td><td class="hk">${b.kills || ""}</td><td class="hk">${b.pulls}</td><td>${b.pct.length ? pc(Math.max(...b.pct)) : dash}</td><td>${b.pct.length ? pc(avg(b.pct)) : dash}</td>
-      <td class="hk">${b.amt.length ? fmtN(Math.round(Math.max(...b.amt))) : dash}</td><td class="hk">${b.dead || ""}</td></tr>`).join("")}</tbody></table></div>`;
+  // One block per raid this character has pulled in: every boss of the raid, the ones not killed yet greyed out.
+  const zones = [...new Set(went.map(n => n.r.zone))], mmss = ms => `${Math.floor(ms / 6e4)}:${String(Math.round(ms / 1e3) % 60).padStart(2, "0")}`;
+  const trend = a => { // parse on each kill, oldest first
+    if (!a.length) return dash;
+    const x = i => a.length < 2 ? 30 : 3 + i * 54 / (a.length - 1), y = v => 19 - v / 100 * 16, last = a.at(-1);
+    return `<svg class="ptrend pc-${parseCls(last)}" viewBox="0 0 60 22" width="60" height="22" role="img" aria-label="Parses: ${a.map(Math.round).join(", ")}">${a.length > 1 ? `<polyline points="${a.map((v, i) => `${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(" ")}"/>` : ""}<circle cx="${x(a.length - 1).toFixed(1)}" cy="${y(last).toFixed(1)}" r="2.5"/></svg>`;
+  };
+  const bossTab = zones.map(z => {
+    const R = RAIDS.find(x => x.name === z), list = (logs.filter(r => r.zone === z).at(-1)?.bosses || []).map(x => x[1]);
+    for (const n of Object.keys(boss)) if (!list.includes(n) && went.some(w => w.r.zone === z && w.r.fights.some(f => f.name === n))) list.push(n);
+    const killed = list.filter(n => boss[n]?.kills).length;
+    return `<div class="crz">${R ? `<img src="${esc(R.art)}" alt="" onerror="this.remove()">` : ""}<b>${esc(z)}</b><span class="crz-p">${killed} / ${list.length}</span></div>
+      <div class="scroll"><table class="ptab rdtab"><thead><tr><th class="l">Boss</th><th>Best parse</th><th>Trend</th><th>Kills</th><th>Pulls</th><th>Best ${unit}</th><th>Fastest</th></tr></thead><tbody>${
+      list.map(n => { const b = boss[n];
+        return b?.kills ? `<tr><td class="l"><b>${esc(n)}</b></td><td>${b.pct.length ? pc(Math.max(...b.pct)) : dash}</td><td>${trend(b.ser)}</td><td class="hk">${b.kills}</td><td class="hk">${b.pulls}</td>
+          <td class="hk">${b.amt.length ? fmtN(Math.round(Math.max(...b.amt))) : dash}</td><td class="hk">${mmss(b.fast)}</td></tr>`
+          : `<tr class="z"><td class="l">${esc(n)}</td><td>${dash}</td><td></td><td></td><td class="hk">${b?.pulls || ""}</td><td>${dash}</td><td>${dash}</td></tr>`; }).join("")}</tbody></table></div>`;
+  }).join("");
   const nightTab = `<h3 class="sub">Night by night</h3><div class="scroll"><table class="ptab rdtab"><thead><tr><th class="l">Night</th><th class="l">Raid</th><th>Pulls</th><th>Kills</th><th>Deaths</th><th>${unit} on kills</th><th>Parse</th><th>Item level</th><th>Flask / elixir</th><th>Food</th></tr></thead><tbody>${
     [...nights].reverse().map(n => n.pulls ? `<tr><td class="l"><a href="https://forever.warcraftlogs.com/reports/${encodeURIComponent(n.r.code)}" target="_blank" rel="noopener">${day(n.r.start)}</a></td><td class="l">${esc(n.r.zone)}</td>
       <td class="hk">${n.pulls}</td><td class="hk">${n.kills || ""}</td><td class="hk">${n.dead || ""}</td><td class="hk">${n.amt.length ? fmtN(Math.round(avg(n.amt))) : dash}</td><td>${n.pct.length ? pc(avg(n.pct)) : dash}</td>
