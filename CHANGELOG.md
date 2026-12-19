@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-19 (PUG raid logs)
+
+- Raid nights logged by strangers keep only the pulls with a guild member in them, so pulls before we joined no longer count as our wipes.
+
 ## 2026-12-16 (Hardcore date)
 
 - The Hardcore countdown now uses the official start announced by Blizzard: 4 February 2027, 23:00 GMT (5 February, 00:00 CET), instead of our guess of 9 January. The Guild Journey no longer calls it a guess.
