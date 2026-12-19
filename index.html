@@ -4050,8 +4050,9 @@ const nextReset = (t = Date.now()) => lockoutStart(lockoutOf(t) + 1);
 // data, plus the Streamlit dashboard's Guild Journey (milestones and first kills). Added beside the existing pages, not replacing them.
 let ovMax = false, ovTab = "overview";
 function guildJourney() {
-  const kills = {}; // day -> raid -> [bosses first killed that day]
-  for (const R of RAIDS) for (const b of raidData(R.name).bosses) { const k = b.pulls.find(f => f.kill); if (k) { const d = parisDay(k.at); ((kills[d] ??= {})[R.name] ??= []).push(b.n); } }
+  const kills = {}, ours = logOurs(logOwner()); // day -> raid -> [bosses first killed that day by the whole core]
+  const core = f => { const o = ours(f); return [...CORE].every(id => o.includes(id)); };
+  for (const R of RAIDS) for (const b of raidData(R.name).bosses) { const k = b.pulls.find(f => f.kill && core(f)); if (k) { const d = parisDay(k.at); ((kills[d] ??= {})[R.name] ??= []).push(b.n); } }
   const fmt = t => { const d = new Date(t); return `${d.getDate()} ${MON[d.getMonth()]} ${d.getFullYear()}`; }, now = Date.now();
   const nodes = [{ t: LAUNCH_AT, ms: "Launch" }, { t: RAIDS_AT, ms: "Raids open" }, { t: HC_AT, ms: "Hardcore" },
     ...Object.entries(kills).map(([d, rs]) => ({ t: Date.parse(d + "T12:00:00Z"), rs }))].sort((a, b) => a.t - b.t);
@@ -4059,7 +4060,7 @@ function guildJourney() {
   return `<h3 class="sub">Guild journey</h3><div class="journey">${nodes.map(n => n.rs
     ? `<div class="jn"><small>${fmt(n.t)}</small>${Object.entries(n.rs).map(([r, bs]) => `<div class="jr">${esc(r)}</div>${bs.map(b => `<div>✓ ${esc(b)}</div>`).join("")}`).join("")}</div>`
     : `<div class="jn ms${n.t > now ? " fut" : ""}"><b>${n.ms}</b><small>${n.now ? "today" : fmt(n.t)}</small></div>`).join("")}</div>
-    <p class="gnote">Milestones and the guild's first kill of each boss (from the raid logs).</p>`;
+    <p class="gnote">Milestones and the first kill of each boss with all five of the core group in the raid (from the raid logs).</p>`;
 }
 function renderOverview() {
   const el = $("#ov-box"); if (!el || view !== "overview") return;
