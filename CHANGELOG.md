@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-19 (PUG raid logs)
+
+- Raid nights logged by strangers keep only the pulls with a guild member in them, so pulls before we joined no longer count as our wipes.
+
 ## 2026-12-17 (Raid detail)
 
 - Every raid night has its own «Raid detail» page (from a raid's page, "Raid detail →" on a night, or pick a night from the list): who came (guild and PUGs), roles, damage and healing over the night, best parse, deaths, item level, flask/elixir and food, the bosses of that night and a death timeline. A raid's own page stays the overview of the raid as a place, over every night.

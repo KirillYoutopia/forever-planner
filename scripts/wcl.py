@@ -150,6 +150,27 @@ def shape(code, r):
     }
 
 
+def ours(s, members):
+    """Keeps only the pulls with at least one guild member (a PUG night logged by strangers: the pulls before we joined
+    are not ours) and narrows the night to them. None when no pull has a guild member."""
+    slug = lambda n: str(n).lower().replace(' ', '-')
+    who = lambda f: set(f.get('dps') or {}) | set(f.get('hps') or {}) | {x[0] for x in f.get('p') or []}
+    keep = [f for f in s['fights'] if any(slug(n) in members for n in who(f))]
+    if not keep:
+        return None
+    if len(keep) < len(s['fights']):
+        s0 = keep[0]['s']
+        for f in keep:
+            f['s'] -= s0
+        s['start'] += s0
+        s['end'] = s['start'] + max(f['s'] + f['d'] for f in keep)
+        s['fights'] = keep
+        here = set().union(*map(who, keep))
+        s['il'] = {n: v for n, v in s['il'].items() if n in here}
+        s['cls'] = {n: v for n, v in s['cls'].items() if n in here}
+    return s
+
+
 def selftest():
     r = {'title': 'T', 'startTime': 1, 'endTime': 9, 'owner': None, 'zone': {'name': 'Z', 'encounters': [{'id': 5, 'name': 'B'}]},
          'fights': [{'id': 2, 'name': 'B', 'encounterID': 5, 'kill': True, 'startTime': 10, 'endTime': 40, 'size': 10, 'fightPercentage': 0}],
@@ -181,6 +202,11 @@ def selftest():
     logs = [{'id': 'a', 'zone': 'Z', 'start': 100, 'end': 200}, {'id': 'b', 'zone': 'Y', 'start': 100, 'end': 200}]
     assert dup_of({'zone': {'name': 'Z'}, 'startTime': 150, 'endTime': 300}, logs) == 'a'
     assert dup_of({'zone': {'name': 'Z'}, 'startTime': 200, 'endTime': 300}, logs) is None  # the next night
+    n = {'start': 1000, 'end': 9000, 'il': {'Us X': 60, 'Pug': 58}, 'cls': {'Us X': 'Mage', 'Pug': 'Rogue'},
+         'fights': [{'s': 100, 'd': 50, 'dps': {'Pug': 1}, 'p': []}, {'s': 500, 'd': 200, 'dps': {'Us X': 2, 'Pug': 1}, 'p': []}]}
+    n = ours(n, {'us-x': {}})
+    assert (n['start'], n['end'], [f['s'] for f in n['fights']], n['il']) == (1500, 1700, [0], {'Us X': 60, 'Pug': 58}), n  # we joined at the 2nd pull
+    assert ours({'fights': [{'s': 0, 'd': 1, 'dps': {'Pug': 1}}]}, {'us-x': {}}) is None
     print('selftest ok')
 
 
@@ -286,6 +312,9 @@ def main():
     cid, sec = setting('WCL_CLIENT_ID', a.env), setting('WCL_CLIENT_SECRET', a.env)
     if not cid or not sec:
         sys.exit('WCL_CLIENT_ID / WCL_CLIENT_SECRET are not set')
+    roster = next((d['m'] for d in docs('guild', 'id,m:data->members') if d['id'] == 'roster'), None) or {}
+    if not roster:
+        sys.exit('guild roster not found')
     tok, out = token(cid, sec), {}
     for c in codes:
         r = gql(tok, Q, c=c)['reportData']['report']
@@ -294,7 +323,10 @@ def main():
         dup = None if c in have else dup_of(r, have.values())
         if dup:
             print(c, f'same raid as {dup} (another member logged it): skipped'); continue
-        out[c] = s = add_details(shape(c, r), r, *details(tok, c, r))
+        s = ours(add_details(shape(c, r), r, *details(tok, c, r)), roster)
+        if not s:
+            print(c, 'no guild member in any pull: skipped'); continue
+        out[c] = s
         print(c, s['zone'], len(s['fights']), 'pulls,', sum(f['kill'] for f in s['fights']), 'kills,', len(json.dumps(s)) // 1024, 'KB')
         if not a.out:
             rpc('wcl_put', {'p_secret': secret, 'p_code': c, 'p_data': s})
