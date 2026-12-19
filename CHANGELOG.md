@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-19 (Character raids)
+
+- The Raids tab of a character card lists every boss of each raid the character has been to, with the ones not killed yet greyed out, the raid's progress (e.g. 5 / 9), the fastest kill and a small chart of the parse on each kill.
+
 ## 2026-12-19 (PUG raid logs)
 
 - Hall of Fame: a raid kill with only one of us (a PUG) is that player's achievement, not the whole group's; the group's "cleared" counts only group kills.
