@@ -2674,19 +2674,23 @@ function logOwner() {
   const own = {}; for (const p of players) for (const s of [p.char, ...altsOf(p)]) if (s) own[s] ??= p.id;
   return n => own[slugOf[String(n).toLowerCase()]] || null;
 }
+// Our players in a pull. A kill with only one of us (a PUG) is that player's, not the group's.
+const logOurs = pid => x => [...new Set([...Object.keys(x.dps || {}), ...Object.keys(x.hps || {}), ...(x.p || []).map(y => y[0])].map(pid).filter(Boolean))];
 const PARSE_FAME = [[50, "wpar50", "Parse 50+ (blue)", "inv_misc_gem_sapphire_02"], [75, "wpar75", "Parse 75+ (purple)", "inv_misc_gem_amethyst_02"]]; // WCL colours: blue from 50, purple from 75
 function raidFame(add) {
   if (!wlogs.length) return;
   const pid = logOwner(), done = new Set();
   const kills = wlogs.filter(r => Array.isArray(r.fights)).flatMap(r => r.fights.filter(f => f.kill).map(f => ({ ...f, r, at: r.start + f.s + f.d })))
     .sort((a, b) => a.at - b.at);
+  const ours = logOurs(pid), whoOf = f => { const o = ours(f); return o.length === 1 ? o[0] : ""; };
   for (const f of kills) {
-    if (!done.has("k" + f.enc)) {
-      done.add("k" + f.enc);
-      const tries = wlogs.flatMap(r => (r.fights || []).filter(x => x.enc === f.enc).map(x => r.start + x.s)).filter(t => t <= f.at).length;
-      add(`wfk_${f.enc}`, "", `First kill: ${f.name} (pull ${tries})`, "achievement_boss_ragnaros", f.at);
+    const who = whoOf(f), sfx = who ? "_" + who : "";
+    if (!done.has("k" + f.enc + sfx)) {
+      done.add("k" + f.enc + sfx);
+      const tries = wlogs.flatMap(r => (r.fights || []).filter(x => x.enc === f.enc && (!who || ours(x).includes(who))).map(x => r.start + x.s)).filter(t => t <= f.at).length;
+      add(`wfk_${f.enc}${sfx}`, who, `First kill: ${f.name} (pull ${tries})`, "achievement_boss_ragnaros", f.at);
     }
-    if (Array.isArray(f.dead) && !f.dead.length && !done.has("f" + f.enc)) { done.add("f" + f.enc); add(`wfl_${f.enc}`, "", `Flawless: ${f.name} with no deaths`, "spell_holy_divineintervention", f.at); }
+    if (Array.isArray(f.dead) && !f.dead.length && !done.has("f" + f.enc + sfx)) { done.add("f" + f.enc + sfx); add(`wfl_${f.enc}${sfx}`, who, `Flawless: ${f.name} with no deaths`, "spell_holy_divineintervention", f.at); }
     for (const [n, , , , , pct] of f.p || []) {
       const id = pid(n); if (!id) continue;
       if (!done.has("p1" + id)) { done.add("p1" + id); add(`wkill1_${id}`, id, `First raid boss kill: ${f.name}`, "inv_sword_39", f.at); }
@@ -2694,8 +2698,9 @@ function raidFame(add) {
     }
   }
   for (const R of RAIDS) {
-    const d = raidData(R.name), last = d.bosses.map(b => b.pulls.find(f => f.kill)?.at);
-    if (d.bosses.length && last.every(Boolean)) add(`wclear_${R.id}`, "", `${R.name} cleared: every boss down`, "achievement_dungeon_gloryoftheraider", Math.max(...last));
+    const d = raidData(R.name), first = d.bosses.map(b => b.pulls.find(f => f.kill)), who = new Set(first.filter(Boolean).map(whoOf));
+    const one = who.size === 1 ? [...who][0] : "";
+    if (d.bosses.length && first.every(Boolean)) add(`wclear_${R.id}${one ? "_" + one : ""}`, one, `${R.name} cleared: every boss down`, "achievement_dungeon_gloryoftheraider", Math.max(...first.map(f => f.at)));
   }
 }
 const CAL4 = Array.from({ length: 28 }, (_, i) => new Date(Date.UTC(2026, 10, 4 + i)).toISOString().slice(0, 10)); // first 4 weeks from release
@@ -2748,8 +2753,8 @@ function raidCatalog(G, P) {
   if (!wlogs.length) return [];
   const pid = logOwner(), best = {};
   for (const r of wlogs) for (const f of r.fights || []) if (f.kill) for (const [n, , , , , pct] of f.p || []) { const id = pid(n); if (id && pct != null) best[id] = Math.max(best[id] ?? 0, pct); }
-  const top = Math.max(0, ...Object.values(best));
-  return [...RAIDS.flatMap(R => { const d = raidData(R.name); return d.logs.length ? [G(`wclear_${R.id}`, `${R.name} cleared`, "achievement_dungeon_gloryoftheraider", `${d.bosses.filter(b => b.pulls.some(f => f.kill)).length}/${d.bosses.length}`)] : []; }),
+  const top = Math.max(0, ...Object.values(best)), ours = logOurs(pid);
+  return [...RAIDS.flatMap(R => { const d = raidData(R.name); return d.logs.length ? [G(`wclear_${R.id}`, `${R.name} cleared`, "achievement_dungeon_gloryoftheraider", `${d.bosses.filter(b => b.pulls.some(f => f.kill && ours(f).length !== 1)).length}/${d.bosses.length}`)] : []; }),
     P("wkill1", "First raid boss kill", "inv_sword_39", ""),
     ...PARSE_FAME.map(([min, key, title, icon]) => P(key, title, icon, `best: ${top || "—"}`))];
 }

@@ -2,6 +2,7 @@
 
 ## 2026-12-19 (PUG raid logs)
 
+- Hall of Fame: a raid kill with only one of us (a PUG) is that player's achievement, not the whole group's; the group's "cleared" counts only group kills.
 - Raid nights logged by strangers keep only the pulls with a guild member in them, so pulls before we joined no longer count as our wipes.
 
 ## 2026-12-16 (Hardcore date)
