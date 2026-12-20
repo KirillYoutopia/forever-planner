@@ -1,6 +1,6 @@
 /* V3 trial pages (v3-frames.html, v3-news.html, v3-now.html): shared data, the activity feed and small WoW-style widgets.
    Read-only like v3.html: it reads the same Supabase docs through store.js and never writes (no update/set/add here; the only
-   RPCs called are whoami, to show you as online, and quests_done, for the Onyxia attunement). Helpers copied from index.html
+   RPCs called are whoami, to show you as online, quests_done, for the Onyxia attunement, and guild_events, the event log). Helpers copied from index.html
    are marked "mirror of index.html: <name>", because index.html keeps its code in one inline script that can't be imported.
 
    The feed is built in the page from data that already exists:
@@ -8,7 +8,8 @@
      first dungeon clears, joins and leaves. A day's events carry the day only, not the hour.
    - gchars/{slug}.ach: achievements with their exact time (account-wide, so a twink repeats its main's: deduplicated).
    - fame/{id} rows from the raid logs (ids starting with "w") and wlogs/{code}: raid first kills, flawless kills, parses, raid nights.
-   Recipes learned, PvP rank-ups, attunement steps and statistics records need a history the database doesn't keep yet. */
+   - the server's event log guild_events() (supabase.sql, guild_events_scan hourly): recipes learned, PvP rank-ups, Onyxia attunement
+     steps and new statistics records. */
 (() => {
   "use strict";
   const $ = s => document.querySelector(s);
@@ -70,7 +71,7 @@
   const ONY_CHAIN = [4903, 4941, 4974, 6566, 6567, 6568, 6569, 6570, 6582, 6583, 6584, 6585, 6601, 6602]; // mirror of index.html: ONY_CHAIN ids
 
   // ---------- state ----------
-  const S = { players: [], roster: null, glevels: [], gchars: {}, fame: [], wlogs: [], online: [], me: "", att: null, got: new Set() };
+  const S = { players: [], roster: null, glevels: [], gchars: {}, fame: [], wlogs: [], gev: [], online: [], me: "", att: null, got: new Set() };
   const subs = new Set();
   let raf = 0, version = 0;
   const changed = () => { version++; if (!raf) raf = requestAnimationFrame(() => { raf = 0; for (const f of subs) { try { f(); } catch (e) { console.error(e); } } }); };
@@ -92,7 +93,7 @@
 
   // ---------- the activity feed ----------
   // event: { id, t (ms, for order), day, timed (the hour is real), kind, big, slug, pid, title (html), sub (html), icon (url), art (url) }
-  const KINDS = [["", "All"], ["level", "Levels"], ["raid", "Raids"], ["dungeon", "Dungeons"], ["ach", "Achievements"], ["prof", "Professions"], ["pvp", "PvP"], ["roster", "Roster"]];
+  const KINDS = [["", "All"], ["level", "Levels"], ["raid", "Raids"], ["dungeon", "Dungeons"], ["ach", "Achievements"], ["prof", "Professions"], ["pvp", "PvP"], ["record", "Records"], ["roster", "Roster"]];
   const LV_MILE = [10, 20, 30, 40, 50, 60];
   const PROF_MILE = [[75, "Apprentice"], [150, "Journeyman"], [225, "Expert"], [300, "Artisan"]];
   const HK_MILE = [100, 250, 500, 1000, 2500, 5000, 10000, 25000];
@@ -103,6 +104,22 @@
     ...Object.keys(PROF_ICON).map(p => [new RegExp(p.replace(/ing$/, "")), PROF_ICON[p]])];
   const achIcon = n => ICON((ACH_ICON.find(([re]) => re.test(n)) || [, "achievement_general"])[1]);
   let feedMemo = { v: -1, ev: [] };
+  const VALUABLE = new Set(["RARE", "EPIC", "LEGENDARY"]);
+  const RANK_H = { 1: "Scout", 2: "Grunt", 3: "Sergeant", 4: "Senior Sergeant", 5: "First Sergeant", 6: "Stone Guard", 7: "Blood Guard", 8: "Legionnaire",
+    9: "Centurion", 10: "Champion", 11: "Lieutenant General", 12: "General", 13: "Warlord", 14: "High Warlord" }; // Horde honor ranks
+  const FUN = [ // mirror of index.html: FUN ([counter, title, what is counted]); the same 25 names are in supabase.sql guild_events_scan()
+    ["Total deaths", "Died the most", "deaths in total"], ["Total deaths from other players", "Favourite victim", "deaths from players"],
+    ["Total raid and dungeon deaths", "Wipe master", "deaths in dungeons"], ["Deaths from drowning", "Fish food", "times drowned"],
+    ["Total kills", "Killing machine", "kills in total"], ["Total Killing Blows", "Final blow", "killing blows"], ["Critters killed", "Critter menace", "critters killed"],
+    ["Quests completed", "Quest addict", "quests completed"], ["Quests abandoned", "Quitter", "quests abandoned"],
+    ["Total 5-player dungeons entered", "Dungeon crawler", "dungeon entries"],
+    ["Beverages consumed", "Thirsty", "drinks consumed"], ["Food eaten", "Glutton", "food eaten"],
+    ["Mana potions consumed", "Mana junkie", "mana potions"], ["Health potions consumed", "Potion junkie", "health potions"], ["Bandages used", "Medic", "bandages used"],
+    ["Fish caught", "Angler", "fish caught"], ["Items disenchanted", "Disenchanter", "items disenchanted"],
+    ["Need rolls made on loot", "I need it more", "Need rolls"], ["Greed rolls made on loot", "Won't say no", "Greed rolls"],
+    ["Flight paths taken", "Traveller", "flights"], ["Number of times hearthed", "Homebody", "hearthstones"], ["Times camped", "Camper", "camps"],
+    ["Duels won", "Duellist", "duels won"], ["Duels lost", "Punching bag", "duels lost"], ["Mounts owned", "Collector", "mounts"],
+  ];
 
   function feed() {
     if (feedMemo.v === version) return feedMemo.ev;
@@ -200,6 +217,27 @@
         sub: [`${kills.size}${total ? ` / ${total}` : ""} ${kills.size === 1 ? "boss" : "bosses"} down`, wipes && plural(wipes, "wipe", "wipes"), ours.length && `${ours.length} of us`,
           best && `best parse ${Math.round(best[1])} (${esc(charName(best[0]))}, ${esc(best[2])})`].filter(Boolean).join(" · "), icon: ICON("achievement_dungeon_gloryoftheraider"), href: `./#run/${encodeURIComponent(r.id)}` });
     }
+    // 4. the server's event log (guild_events_scan in supabase.sql): recipes, PvP ranks, attunement steps, statistics records
+    for (const [t, s, kind, d] of S.gev) {
+      if (!(t >= fromMs) || !d || !mem[s]) continue;
+      const base = { t, day: parisDay(t), timed: true, slug: s };
+      if (kind === "recipe") {
+        const q = String(d.iq || "").toUpperCase(), il = +d.il || 0;
+        if (!VALUABLE.has(q) && il < 50) continue; // only valuable crafts: a rare/epic item or item level 50+
+        push({ ...base, id: `rc:${s}:${d.prof}:${d.rid}`, kind: "prof", big: q === "EPIC" || q === "LEGENDARY", title: `${nm(s)} learned <q class="w-ach q-${esc(q.toLowerCase())}">${esc(d.n || d.i || "a recipe")}</q>`,
+          sub: `${esc(d.prof || "")} · ${esc(q ? q[0] + q.slice(1).toLowerCase() : "")}${il ? `, item level ${il}` : ""}`, icon: bimg(d.icon) || ICON(PROF_ICON[d.prof] || "inv_misc_questionmark") });
+      } else if (kind === "pvprank") {
+        push({ ...base, id: `rk:${s}:${d.rank}`, kind: "pvp", big: true, title: `${nm(s)} reached PvP rank ${+d.rank}${RANK_H[d.rank] ? `: ${RANK_H[d.rank]}` : ""}`,
+          sub: d.from ? `up from rank ${+d.from}` : "first PvP rank", icon: ICON(`achievement_pvp_h_${String(Math.min(14, Math.max(1, +d.rank))).padStart(2, "0")}`) });
+      } else if (kind === "attune") {
+        push({ ...base, id: `at:${s}:${d.step}`, kind: "raid", big: !!d.done, title: d.done ? `${nm(s)} is attuned to ${esc(d.raid || "Onyxia's Lair")}!` : `${nm(s)}: ${esc(d.raid || "Onyxia's Lair")} attunement, step ${+d.step} of ${+d.of}`,
+          sub: d.done ? "Ready for the dragon" : "", icon: ICON(d.done ? "inv_misc_head_dragon_01" : "inv_misc_book_09"), art: d.done ? RAIDS.find(r => r.id === "ony")?.art : "" });
+      } else if (kind === "record") {
+        const f = FUN.find(x => x[0] === d.counter) || [d.counter, d.counter, ""];
+        push({ ...base, id: `rec:${d.counter}:${s}:${d.v}`, kind: "record", big: true, title: `${nm(s)} is the new «${esc(f[1])}»`,
+          sub: `${fmtN(d.v)} ${esc(f[2])}${d.prev ? `, ahead of ${esc(charName(d.prev))}${d.pv != null ? ` (${fmtN(d.pv)})` : ""}` : ""}`, icon: ICON("achievement_general"), href: "./#stats" });
+      }
+    }
     ev.sort((x, y) => y.t - x.t || (y.big ? 1 : 0) - (x.big ? 1 : 0));
     feedMemo = { v: version, ev };
     return ev;
@@ -240,7 +278,7 @@
         + groups.map(g => `<section class="w-day"><h3 class="w-dayh">${dayLabel(g.day)}</h3><ol class="w-evs-list">${g.ev.map(row).join("")}</ol></section>`).join("")
         + (list.length > st.n ? `<button type="button" class="w-btn" data-more>Show more (${list.length - st.n})</button>` : "")
         + (list.length ? "" : `<p class="w-empty">No such events in the last 30 days.</p>`)
-        + `<p class="w-fine">Levels, quests, dungeons and professions come from Blizzard's daily snapshots (Paris days, no exact hour). Achievements are account-wide, shown once per account. Raids come from Warcraft Logs.</p>`;
+        + `<p class="w-fine">Levels, quests, dungeons and professions come from Blizzard's daily snapshots (Paris days, no exact hour). Achievements are account-wide, shown once per account. Raids come from Warcraft Logs. Recipes, PvP ranks, attunement steps and records come from the hourly event log.</p>`;
     }
     subs.add(draw);
     return { draw };
@@ -406,6 +444,9 @@
     db.collection("wlogs").onSnapshot(s => { S.wlogs = docs(s); if (s.docs.length) S.got.add("wlogs"); changed(); });
     db.doc("guild/roster").onSnapshot(s => { S.roster = s.exists ? s.data() : null; S.got.add("guild"); changed(); });
     db.want("wlogs").catch(() => {});
+    // the server's event log; until guild_events() exists in the database the feed simply goes without these events
+    const gev = async () => { try { const d = await db.call("guild_events", { p_days: 30 }); if (Array.isArray(d)) { S.gev = d.filter(Array.isArray); changed(); } } catch {} };
+    gev(); setInterval(gev, 10 * 6e4);
     // who has the site open; if you're logged in on the main site, you show up as yourself (the token is only read here)
     const pres = db.presence(list => { S.online = list; changed(); });
     try { const t = localStorage.getItem("wf-token"); if (t) { const r = await db.call("whoami", { p_token: t }); if (r?.player) { S.me = r.player; pres.set({ player: r.player }); changed(); } } } catch {}
