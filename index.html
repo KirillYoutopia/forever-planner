@@ -1740,8 +1740,8 @@ select, .add input, .rtools input, .rf select, .rf input { border-radius: var(--
     <p class="gnote">Art for Onyxia's Lair and Hyjal Summit: Blizzard. Barrow Deeps, the new Forever raid: a screenshot from Wowhead's raid overview.</p>
   </section>
 
-  <section class="panel" aria-labelledby="h-ov" data-view="overview" hidden>
-    <div class="panel-head"><h2 id="h-ov">Guild overview</h2><span class="cap" id="ov-cap"></span></div>
+  <section class="panel" aria-labelledby="h-ovp" data-view="overview" hidden>
+    <div class="panel-head"><h2 id="h-ovp">Guild overview</h2><span class="cap" id="ov-cap"></span></div>
     <div id="ov-box"></div>
   </section>
 
@@ -1990,7 +1990,7 @@ function render() {
   if (editing()) { dirty = true; return; }
   dirty = false;
   // one broken section (bad data) must not blank every section after it
-  for (const f of [renderNote, renderSize, renderComp, renderPoll, renderGrid, renderChars, renderCal, renderSheet, renderCharts, renderProfs, renderSoon, renderGuild, renderPvp, renderDgs, renderDg, renderCmp, renderStreamers, renderStats, renderRecipes, renderAh, renderRaidReady, renderAttune, renderRaidTiles, renderRaidCds, renderOverview, renderRaid, renderRun, renderRaidHall, renderChanges, renderYday, renderOrderBadge, notifyCheck, renderMe, renderOnline, renderDr, renderWallet, renderBets, renderFame, syncFame, renderAdmin])
+  for (const f of [renderNote, renderSize, renderComp, renderPoll, renderGrid, renderChars, renderCal, renderSheet, renderCharts, renderProfs, renderSoon, renderGuild, renderPvp, renderDgs, renderDg, renderCmp, renderStreamers, renderStats, renderRecipes, renderAh, renderRaidReady, renderAttune, renderRaidTiles, renderRaidCds, renderOverviewPage, renderRaid, renderRun, renderRaidHall, renderChanges, renderYday, renderOrderBadge, notifyCheck, renderMe, renderOnline, renderDr, renderWallet, renderBets, renderFame, syncFame, renderAdmin])
     try { f(); } catch (e) { console.error(f.name, e); }
   $("#new-name").disabled = $("#add-btn").disabled = readOnly || offline || !auth?.admin;
   renderAuth();
@@ -3114,8 +3114,8 @@ document.addEventListener("click", e => {
   else if (act === "ahmore") { ahLimit += 200; renderAh(); }
   else if (act === "ahitem") { ahSel = +id; try { history.replaceState(null, "", "#ah/" + ahSel); } catch {} renderAh(); $("#ah-item").scrollIntoView({ block: "start", behavior: "smooth" }); }
   else if (act === "ahclose") { ahSel = 0; try { history.replaceState(null, "", "#ah"); } catch {} renderAh(); }
-  else if (act === "ovtab") { ovTab = b.dataset.v; renderOverview(); }
-  else if (act === "ovmax") { ovMax = !ovMax; renderOverview(); }
+  else if (act === "ovtab") { ovTab = b.dataset.v; renderOverviewPage(); }
+  else if (act === "ovmax") { ovMax = !ovMax; renderOverviewPage(); }
   else if (act === "runmode") { runMode = b.dataset.v; renderRun(); }
   else if (act === "rdpug") { rdPugs = !rdPugs; render(); }
   else if (act === "ahmode") { ahMode = b.dataset.v === "d" ? "d" : "h"; renderAh(); }
@@ -4066,7 +4066,8 @@ function guildJourney() {
     : `<div class="jn ms${n.t > now ? " fut" : ""}"><b>${n.ms}</b><small>${n.now ? "today" : fmt(n.t)}</small></div>`).join("")}</div>
     <p class="gnote">Milestones and the first kill of each boss with all five of the core group in the raid (from the raid logs).</p>`;
 }
-function renderOverview() {
+// Overview page (#overview). Not renderOverview(g): that one draws the Guild page's roster panel.
+function renderOverviewPage() {
   const el = $("#ov-box"); if (!el || view !== "overview") return;
   const g = guildData(), mem = g.mem, all = Object.keys(mem);
   if (!all.length) { el.innerHTML = `<p class="empty">${got.has("guild") ? "No data yet." : "Loading…"}</p>`; return; }
