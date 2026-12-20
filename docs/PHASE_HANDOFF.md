@@ -1,5 +1,12 @@
 # Phase handoff
 
+## 2026-12-20: homepage V3 trial layouts + Activity feed (branch `claude/project-thread-bdtdy9`)
+- Three read-only trial pages beside v3.html: `v3-frames.html` (party unit frames), `v3-news.html` (guild newspaper), `v3-now.html` (context-aware blocks sorted by a score). Shared code `v3/core.js` (data, `feed()`, `feedWidget()`, `unitFrame()`, `effortSection()` = PvE / gauge / PvP), theme `v3/wow.css`, heading font Cinzel self-hosted in `v3/fonts/` (OFL; owner allowed one web font for V3 only). index.html untouched.
+- Feed is built in the page from existing data only: glevels diffs (levels, milestones 10…60, profession 75/150/225/300, HK milestones, first dungeon clear from `bk`, joins/leaves), `gchars.ach` (merged per player within 15 min, since achievements are account-wide), fame `w*` rows and `wlogs` raid nights. Characters 10+ only, 30 days.
+- Not possible yet without a server-side event log (owner wants these): recipes learned (valuable = crafted item rare/epic or high ilvl, owner's pick), PvP rank-ups, attunement steps with a time, statistics records (#1 changes, all 25 FUN categories). Owner said no to equipped-gear events.
+- PvP↔PvE gauge weights are guesses (HK 1.5 min, PvP death 2 min, dungeon 40 min, raid boss 25 min), shown on the page.
+- Verified: headless Chromium against the live database at 1280 and 375 px, no console errors except blocked wow.zamimg.com images in the cloud sandbox.
+
 ## 2026-12-16: streamers on Warcraft Logs, PUGs folded (branch `wcl-watch`, built on `watch-3d` / PR #65)
 - WCL key opted into the new rate limits (owner, 2026-12-16): the Forever API (forever.warcraftlogs.com) now answers; limits 1000 request points and 250 "database" points an hour. Character lookups use server slug `pvp` and the full "Name Surname".
 - `scripts/wcl.py --watch`: per wchars character, zoneRankings for zones 3001/3002/3003 (DPS; also HPS for classes that can heal), latest 10 reports → `wcl_char_put` → docs `wranks/{wchars id}`. ~4 database points per zoneRankings, so one run covers ~12 characters; it stops cleanly at the limit and the next run starts with the oldest. Workflow: Actions → Warcraft Logs → `watch` checkbox (GitHub secrets WCL_CLIENT_ID / WCL_CLIENT_SECRET still to be added).

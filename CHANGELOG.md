@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-20 (New home page: three trial layouts)
+
+- Three trial versions of a new home page in a WoW style, to pick from: «Party frames» (the five of us as game unit frames, twinks underneath), «Guild Chronicle» (a guild newspaper with a top story) and «Right now» (shows first what matters at the moment: who's around, today, the raid week, Hardcore). Links at the top of each switch between them; the current site is unchanged.
+- An Activity feed for every guild character level 10+: level ups and milestones (10…60), first dungeon clears, achievements, raid nights and first kills, profession milestones (75/150/225/300), honorable-kill milestones, joins and leaves. Filters by type, and "New" marks what happened since your last visit.
+- PvE and PvP blocks: dungeon runs, raid bosses and quests per day, honorable kills and deaths from players per day, coloured by character, plus a gauge showing how PvP or PvE the guild has been this week.
+
 ## 2026-12-19 (Character raids)
 
 - The Raids tab of a character card lists every boss of each raid the character has been to, with the ones not killed yet greyed out, the raid's progress (e.g. 5 / 9), the fastest kill and a small chart of the parse on each kill.

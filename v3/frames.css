@@ -1,0 +1,14 @@
+/* Trial layout 1, "Party frames". Uses the tokens of v3/wow.css. */
+.fr-top { display: flex; align-items: center; gap: 14px; padding-top: 22px; padding-bottom: 18px; }
+.fr-status { margin: 4px 0 0; color: var(--w-muted); font-size: 13px; }
+.fr-party-box { margin-bottom: 18px; }
+.fr-party { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; }
+.fr-member { display: grid; gap: 6px; align-content: start; }
+.fr-alts { display: grid; gap: 6px; padding-left: 26px; position: relative; }
+.fr-alts::before { content: ""; position: absolute; left: 12px; top: -6px; bottom: 18px; width: 10px; border-left: 1px solid var(--w-gold-lo); border-bottom: 1px solid var(--w-gold-lo); border-bottom-left-radius: 6px; opacity: .6; }
+.fr-low { font-size: 12px; color: var(--w-dim); padding-left: 6px; }
+.fr-none { opacity: .7; }
+.fr-cols { display: grid; grid-template-columns: minmax(0, 2fr) minmax(260px, 1fr); gap: 14px; align-items: start; margin-bottom: 14px; }
+.fr-guild { display: grid; gap: 6px; }
+@media (max-width: 860px) { .fr-cols { grid-template-columns: 1fr; } .fr-guild { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); } }
+@media (max-width: 520px) { .fr-party { grid-template-columns: 1fr; } .fr-top { padding-top: 14px; } }

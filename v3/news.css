@@ -1,0 +1,25 @@
+/* Trial layout 2, "Guild Chronicle" (newspaper). Uses the tokens of v3/wow.css. */
+.nw-mast { text-align: center; padding-top: 18px; padding-bottom: 6px; }
+.nw-line { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; margin: 0; padding: 6px 0; font-size: 12px; color: var(--w-muted);
+  border-top: 1px solid var(--w-gold-lo); border-bottom: 1px solid var(--w-gold-lo); letter-spacing: .04em; }
+.nw-line.nw-sub { border-top: 3px double var(--w-gold-lo); }
+.nw-name { display: flex; align-items: center; justify-content: center; gap: 16px; padding: 12px 0 10px; }
+.nw-name .w-title { font-size: clamp(22px, 5.6vw, 54px); }
+.nw-name .w-crest { width: 40px; height: 46px; }
+.nw-lead { margin: 16px 0; }
+.nw-story { position: relative; border-radius: var(--w-radius); overflow: hidden; padding: clamp(18px, 4vw, 36px); min-height: 180px; display: grid; align-content: end; gap: 6px;
+  background: linear-gradient(0deg, rgba(12, 10, 8, .96) 15%, rgba(12, 10, 8, .55) 70%, rgba(12, 10, 8, .3)), var(--art, none) center 30% / cover, var(--w-stone-2);
+  box-shadow: var(--w-frame), var(--w-shadow); }
+.nw-kicker { margin: 0; font: 700 11px var(--w-display); letter-spacing: .16em; text-transform: uppercase; color: var(--w-gold); }
+.nw-head { margin: 0; font: 700 clamp(20px, 3.6vw, 34px)/1.15 var(--w-display); letter-spacing: .01em; text-wrap: balance; }
+.nw-head .w-who { font-family: inherit; }
+.nw-deck { margin: 0; color: var(--w-text); opacity: .85; font-size: 15px; max-width: 70ch; }
+.nw-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, 340px); gap: 14px; align-items: start; }
+.nw-rail { display: grid; gap: 14px; }
+.nw-top { margin: 0 0 12px; padding-left: 22px; display: grid; gap: 2px; }
+.nw-top small { color: var(--w-dim); }
+.nw-sub-h { font: 600 12px var(--w-display); letter-spacing: .1em; text-transform: uppercase; color: var(--w-muted); margin: 0 0 8px; }
+.nw-who { display: grid; gap: 6px; }
+.nw-sec { margin: 26px 0 12px; text-align: center; font-size: 17px; }
+@media (max-width: 860px) { .nw-cols { grid-template-columns: 1fr; } .nw-rail { grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); } }
+@media (max-width: 520px) { .nw-name .w-crest { display: none; } .nw-line { justify-content: center; } }
