@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-20 (fix)
+
+- Fixed: the Guild page's roster overview (classes, races, levels, filters, guild size and joins/leaves) was empty since the Overview page arrived on 16 December.
+
 ## 2026-12-19 (Character raids)
 
 - The Raids tab of a character card lists every boss of each raid the character has been to, with the ones not killed yet greyed out, the raid's progress (e.g. 5 / 9), the fastest kill and a small chart of the parse on each kill.

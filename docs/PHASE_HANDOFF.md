@@ -1,5 +1,10 @@
 # Phase handoff
 
+## 2026-12-20: catch-up review, Guild roster panel fix (branch `claude/project-thread-vvhj79`)
+- Bug since PR #67: the Overview page added a second `function renderOverview()` that replaced the Guild page's `renderOverview(g)` (JS keeps the last declaration), so «Главная → Guild roster» (classes/races/levels bars, filters, guild size, roster changes) stayed empty. The page one is now `renderOverviewPage()`; its heading id is `h-ovp` (was a duplicate `h-ov`). Checked with Playwright at 375 px with a stubbed roster: before empty, after drawn, #overview unchanged, no console errors.
+- CLAUDE.md brought up to date: menu (14 items, Raids tab bar), raid pages, wlogs / wranks, raid fame, Overview, CHANGELOG rule (the two PROPOSED entries are marked applied).
+- Still open: Warcraft Logs workflow never ran on GitHub (data loaded locally; check the WCL_CLIENT_ID / WCL_CLIENT_SECRET secrets); `RESET_0` unconfirmed in game; bets on boss kills not started; v3.html not checked on live data; stale remote branches (alerts-trim, claude/project-thread-7066gc, -exfztm, homepage-v3-prototype-43g2sg, inspiring-hopper-3090pm) hold nothing that isn't in main.
+
 ## 2026-12-16: streamers on Warcraft Logs, PUGs folded (branch `wcl-watch`, built on `watch-3d` / PR #65)
 - WCL key opted into the new rate limits (owner, 2026-12-16): the Forever API (forever.warcraftlogs.com) now answers; limits 1000 request points and 250 "database" points an hour. Character lookups use server slug `pvp` and the full "Name Surname".
 - `scripts/wcl.py --watch`: per wchars character, zoneRankings for zones 3001/3002/3003 (DPS; also HPS for classes that can heal), latest 10 reports → `wcl_char_put` → docs `wranks/{wchars id}`. ~4 database points per zoneRankings, so one run covers ~12 characters; it stops cleanly at the limit and the next run starts with the oldest. Workflow: Actions → Warcraft Logs → `watch` checkbox (GitHub secrets WCL_CLIENT_ID / WCL_CLIENT_SECRET still to be added).
