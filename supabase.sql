@@ -2274,3 +2274,131 @@ begin
 end $$;
 revoke execute on function public.wcl_char_put(text, text, jsonb) from public;
 grant execute on function public.wcl_char_put(text, text, jsonb) to anon, authenticated;
+
+-- 2026-12-20: guild event log for the V3 Activity feed (v3/core.js). The feed builds most events in the page from the daily
+-- snapshots, achievements and raid logs; these four need a history the docs don't keep, so an hourly job compares each
+-- character's current state with the last one it saw and logs what changed:
+--   recipe   a recipe learned (grecipes); data {prof, rid, n, i, iq, il, icon}. Every new recipe is logged; the page shows
+--            only "valuable" ones (crafted item RARE/EPIC/LEGENDARY or item level 50+), so the rule can change without SQL.
+--   pvprank  a higher PvP rank (gchars.pvp.rank); data {rank, from}
+--   attune   a new step of the Onyxia attunement (Horde chain, bnet_char_quests); data {raid, step, of, qid, done}
+--   record   a new #1 in one of the 25 counters of the «Statistics» record cards (gchars.ast, the page's FUN list);
+--            data {counter, v, prev, pv} (prev = the old holder, pv = their value now)
+-- The first time a character (or a counter) is seen, its state is only stored, so nothing old floods the feed.
+-- Guild characters level 10+ only. Hidden tables; the page reads through guild_events(). Events older than 180 days are dropped.
+create table if not exists public.gevents (
+  key text primary key,                 -- deterministic per event, so a re-run never logs it twice
+  at timestamptz not null default now(),
+  slug text not null,
+  kind text not null check (kind in ('recipe', 'pvprank', 'attune', 'record')),
+  data jsonb not null default '{}'::jsonb
+);
+create index if not exists gevents_at_idx on public.gevents (at desc);
+alter table public.gevents enable row level security;
+create table if not exists public.gevent_state (
+  slug text not null,                   -- a character slug, or '*' for guild-wide state (record holders)
+  k text not null,                      -- 'recipes' | 'rank' | 'ony' | 'rec:<counter>'
+  v jsonb not null,
+  at timestamptz not null default now(),
+  primary key (slug, k)
+);
+alter table public.gevent_state enable row level security;
+revoke all on public.gevents, public.gevent_state from anon, authenticated;
+
+create or replace function public.guild_events_scan()
+returns int language plpgsql security definer set search_path = public as $$
+declare
+  mem jsonb := (select data->'members' from docs where coll = 'guild' and id = 'roster');
+  ony int[] := array[4903, 4941, 4974, 6566, 6567, 6568, 6569, 6570, 6582, 6583, 6584, 6585, 6601, 6602]; -- index.html ONY_CHAIN
+  fun text[] := array['Total deaths', 'Total deaths from other players', 'Total raid and dungeon deaths', 'Deaths from drowning',
+    'Total kills', 'Total Killing Blows', 'Critters killed', 'Quests completed', 'Quests abandoned', 'Total 5-player dungeons entered',
+    'Beverages consumed', 'Food eaten', 'Mana potions consumed', 'Health potions consumed', 'Bandages used', 'Fish caught',
+    'Items disenchanted', 'Need rolls made on loot', 'Greed rolls made on loot', 'Flight paths taken', 'Number of times hearthed',
+    'Times camped', 'Duels won', 'Duels lost', 'Mounts owned'];                                          -- index.html FUN
+  n int := 0; c int; steps int; r record; prev jsonb; cur jsonb; d jsonb; x text; f text; ls text; lv numeric; pv numeric;
+begin
+  if mem is null or jsonb_typeof(mem) <> 'object' then return 0; end if;
+  -- recipes learned
+  for r in select g.id slug, g.data->'r' rr from docs g
+           where g.coll = 'grecipes' and mem ? g.id and coalesce((mem->g.id->>'level')::int, 0) >= 10 and jsonb_typeof(g.data->'r') = 'object' loop
+    cur := coalesce((select jsonb_agg(distinct p.key || ':' || (e #>> '{}')) from jsonb_each(r.rr) p,
+             jsonb_array_elements(case when jsonb_typeof(p.value) = 'array' then p.value else '[]'::jsonb end) e), '[]'::jsonb);
+    select v into prev from gevent_state where slug = r.slug and k = 'recipes';
+    if prev is not null then
+      for x in select e #>> '{}' from jsonb_array_elements(cur) e except select e #>> '{}' from jsonb_array_elements(prev) e loop
+        f := split_part(x, ':', 1);
+        d := (select data->'r'->split_part(x, ':', 2) from docs where coll = 'gcat' and id = f);
+        insert into gevents (key, slug, kind, data) values ('recipe:' || r.slug || ':' || x, r.slug, 'recipe',
+          jsonb_strip_nulls(jsonb_build_object('prof', f, 'rid', split_part(x, ':', 2)::bigint, 'n', d->>'n', 'i', d->>'i', 'iq', d->>'iq',
+            'il', case when d->>'il' ~ '^\d+$' then (d->>'il')::int end, 'icon', d->>'icon')))
+        on conflict (key) do nothing;
+        get diagnostics c = row_count; n := n + c;
+      end loop;
+    end if;
+    insert into gevent_state (slug, k, v) values (r.slug, 'recipes', cur)
+    on conflict (slug, k) do update set v = excluded.v, at = now() where gevent_state.v is distinct from excluded.v;
+  end loop;
+  -- PvP rank
+  for r in select g.id slug, (g.data->'pvp'->>'rank')::int rk from docs g
+           where g.coll = 'gchars' and mem ? g.id and coalesce((mem->g.id->>'level')::int, 0) >= 10 and g.data->'pvp'->>'rank' ~ '^\d+$' loop
+    select v into prev from gevent_state where slug = r.slug and k = 'rank';
+    if prev is not null and r.rk > (prev #>> '{}')::int then
+      insert into gevents (key, slug, kind, data) values ('pvprank:' || r.slug || ':' || r.rk, r.slug, 'pvprank', jsonb_build_object('rank', r.rk, 'from', (prev #>> '{}')::int))
+      on conflict (key) do nothing;
+      get diagnostics c = row_count; n := n + c;
+    end if;
+    insert into gevent_state (slug, k, v) values (r.slug, 'rank', to_jsonb(r.rk))
+    on conflict (slug, k) do update set v = excluded.v, at = now() where gevent_state.v is distinct from excluded.v;
+  end loop;
+  -- Onyxia attunement: steps done (all of them once the last quest is done)
+  for r in select q.char_slug slug, (select array_agg(i) from unnest(ony) i where q.ids @> to_jsonb(i)) done from bnet_char_quests q
+           where mem ? q.char_slug and coalesce((mem->q.char_slug->>'level')::int, 0) >= 10 loop
+    steps := case when r.done @> array[6602] then array_length(ony, 1) else coalesce(array_length(r.done, 1), 0) end;
+    select v into prev from gevent_state where slug = r.slug and k = 'ony';
+    if prev is not null and steps > (prev #>> '{}')::int then
+      insert into gevents (key, slug, kind, data) values ('attune:ony:' || r.slug || ':' || steps, r.slug, 'attune',
+        jsonb_build_object('raid', 'Onyxia''s Lair', 'step', steps, 'of', array_length(ony, 1), 'done', steps = array_length(ony, 1),
+          'qid', ony[(select max(array_position(ony, i)) from unnest(r.done) i)]))
+      on conflict (key) do nothing;
+      get diagnostics c = row_count; n := n + c;
+    end if;
+    insert into gevent_state (slug, k, v) values (r.slug, 'ony', to_jsonb(steps))
+    on conflict (slug, k) do update set v = excluded.v, at = now() where gevent_state.v is distinct from excluded.v;
+  end loop;
+  -- statistics records: the holder of each counter (ties keep the current holder)
+  foreach f in array fun loop
+    select v into prev from gevent_state where slug = '*' and k = 'rec:' || f;
+    ls := null; lv := null;
+    select g.id, (e->>2)::numeric into ls, lv
+    from docs g, jsonb_array_elements(case when jsonb_typeof(g.data->'ast') = 'array' then g.data->'ast' else '[]'::jsonb end) e
+    where g.coll = 'gchars' and mem ? g.id and coalesce((mem->g.id->>'level')::int, 0) >= 10 and e->>1 = f and e->>2 ~ '^\d+(\.\d+)?$'
+    order by (e->>2)::numeric desc, (g.id = prev->>'s') desc, g.id limit 1;
+    if ls is null then continue; end if;
+    if prev is not null and prev->>'s' is distinct from ls then
+      pv := (select (e->>2)::numeric from docs g, jsonb_array_elements(g.data->'ast') e
+             where g.coll = 'gchars' and g.id = prev->>'s' and e->>1 = f and e->>2 ~ '^\d+(\.\d+)?$' limit 1);
+      if lv > coalesce(pv, 0) then
+        insert into gevents (key, slug, kind, data) values ('record:' || f || ':' || ls || ':' || lv, ls, 'record',
+          jsonb_strip_nulls(jsonb_build_object('counter', f, 'v', lv, 'prev', prev->>'s', 'pv', pv)))
+        on conflict (key) do nothing;
+        get diagnostics c = row_count; n := n + c;
+      end if;
+    end if;
+    insert into gevent_state (slug, k, v) values ('*', 'rec:' || f, jsonb_build_object('s', ls, 'v', lv))
+    on conflict (slug, k) do update set v = excluded.v, at = now() where gevent_state.v is distinct from excluded.v;
+  end loop;
+  delete from gevents where at < now() - interval '180 days';
+  return n;
+end $$;
+revoke execute on function public.guild_events_scan() from public, anon, authenticated;
+-- after the hourly guild sync (:07), which refreshes grecipes, gchars and bnet_char_quests
+select cron.schedule('guild-events', '15 * * * *', 'select public.guild_events_scan()');
+
+-- What the page reads: the last p_days days (1–90) of events, newest first, as [[ms, slug, kind, data], ...] (at most 500).
+create or replace function public.guild_events(p_days int default 30)
+returns jsonb language sql stable security definer set search_path = public as $$
+  select coalesce(jsonb_agg(jsonb_build_array((extract(epoch from at) * 1000)::bigint, slug, kind, data) order by at desc), '[]'::jsonb)
+  from (select * from gevents where at > now() - make_interval(days => least(greatest(coalesce(p_days, 30), 1), 90)) order by at desc limit 500) e;
+$$;
+revoke execute on function public.guild_events(int) from public;
+grant execute on function public.guild_events(int) to anon, authenticated;
