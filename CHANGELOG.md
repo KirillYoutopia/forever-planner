@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-23 (Data status: last check)
+
+- Data status now shows when each source was last checked, not only when something new last arrived. News that simply has nothing newer on Wowhead no longer turns red; a check that really fails still does. When new data is older than the check, it's shown underneath.
+
 ## 2026-12-20 (New home page: three trial layouts)
 
 - Three trial versions of a new home page in a WoW style, to pick from: «Party frames» (the five of us as game unit frames, twinks underneath), «Guild Chronicle» (a guild newspaper with a top story) and «Right now» (shows first what matters at the moment: who's around, today, the raid week, Hardcore). Links at the top of each switch between them; the current site is unchanged.
