@@ -558,6 +558,24 @@ revoke all on public.bnet_ach from anon, authenticated;
 --   gchars/{slug}.dg  [[dungeon, times completed, done], ...]   and   gchars/{slug}.ach  [[achievement, completed at (ms), id], ...]
 --   (the id since 2026-11-17)
 
+-- 2026-12-23: when each source was last checked successfully, for Data health (admin page, «What's new»). The data rows
+-- change only when something new arrives (no write, no realtime event otherwise), so their `at` says when the data last
+-- changed, not whether the check still works. A job marks its source here only when the whole chain worked: the source
+-- answered and the result was stored (or there was nothing new). Keys as in admin_status.fresh. Times only, nothing secret.
+create table if not exists public.src_check (k text primary key, at timestamptz not null default now());
+alter table public.src_check enable row level security;
+revoke all on public.src_check from anon, authenticated;
+create or replace function public.src_ok(p_keys text[]) returns void language sql security definer set search_path = public as $$
+  insert into src_check (k, at) select distinct unnest(p_keys), now() on conflict (k) do update set at = excluded.at;
+$$;
+revoke execute on function public.src_ok(text[]) from public, anon, authenticated;
+-- What the page reads: {key: last successful check (ms)}
+create or replace function public.src_checked() returns jsonb language sql stable security definer set search_path = public as $$
+  select coalesce(jsonb_object_agg(k, (extract(epoch from at) * 1000)::bigint), '{}'::jsonb) from src_check;
+$$;
+revoke execute on function public.src_checked() from public;
+grant execute on function public.src_checked() to anon, authenticated;
+
 -- 2026-11-14: quest progress per zone. Hidden caches: the game's zones with their quests, and each character's completed quests.
 create table if not exists public.bnet_quest_areas (id bigint primary key, name text not null, total int not null default 0, loaded boolean not null default false);
 alter table public.bnet_quest_areas add column if not exists at timestamptz not null default now();  -- 2026-11-22: daily refresh
@@ -585,6 +603,7 @@ begin
   from bnet_char_quests c where members ? c.char_slug
   on conflict (coll, id) do update set data = excluded.data, updated_at = now()
   where docs.data->'z' is distinct from excluded.data->'z' or docs.data->'other' is distinct from excluded.data->'other';
+  perform src_ok(array['zones']);
 end $$;
 revoke execute on function public.guild_zones_publish() from public, anon, authenticated;
 
@@ -1131,6 +1150,7 @@ begin
     -- 2. Details, icons and item tooltips are loaded by guild_recipes_fill every 5 minutes. Here it gets only a few
     --    seconds, mostly to publish the lists: a longer sync times out when run by hand from the SQL Editor.
     perform guild_recipes_fill(5);
+    perform src_ok(array['recipes']);
   exception when others then
     raise warning 'guild_sync: recipes skipped: %', sqlerrm;
   end;
@@ -1180,6 +1200,7 @@ begin
   exception when others then
     raise warning 'guild_sync: watched characters skipped: %', sqlerrm;
   end;
+  perform src_ok(array['roster', 'levels'] || case when sheets > 0 then array['chars'] else '{}'::text[] end);
   return jsonb_build_object('members', (select count(*) from jsonb_object_keys(members)), 'sheets', sheets, 'at', now_ms,
     'recipes_to_load', (select count(*) from bnet_recipes b where (b.detail is null or b.icon is null or b.item is null) and b.id in (
       select (e.value #>> '{}')::bigint from docs d, jsonb_each(d.data->'r') p, jsonb_array_elements(p.value) e
@@ -1586,6 +1607,7 @@ begin
       raise warning 'watch_sync: % skipped: %', r.id, sqlerrm;
     end;
   end loop;
+  if n > 0 then perform src_ok(array['watch']); end if;
   return n;
 end $$;
 revoke execute on function public.watch_sync() from public, anon, authenticated;
@@ -1683,6 +1705,7 @@ begin
   insert into docs (coll, id, data) values ('news', 'forever', jsonb_build_object('at', floor(extract(epoch from clock_timestamp()) * 1000), 'items', items))
   on conflict (coll, id) do update set data = excluded.data, updated_at = now()
   where docs.data->'items' is distinct from excluded.data->'items';  -- nothing new: no write, no realtime event
+  perform src_ok(array['news']);
   return jsonb_array_length(items);
 end $$;
 revoke execute on function public.news_sync() from public, anon, authenticated;
@@ -1770,6 +1793,7 @@ begin
   delete from ah_hour where at < now() - interval '7 days';
   delete from ah_day where day < (now() at time zone 'Europe/Paris')::date - 30;
   select count(*) into n from jsonb_object_keys(p_d);
+  perform src_ok(array['ah' || p_house, 'ahday']);
   return jsonb_build_object('house', p_house, 'at', p_at, 'day', v_day, 'items', n);
 end $$;
 revoke execute on function public.ah_publish(text, int, timestamptz, jsonb, jsonb, jsonb, jsonb) from public;
@@ -1919,6 +1943,7 @@ begin
     end loop;
   end loop;
   delete from ah_hist_c where last < now() - interval '7 days';
+  perform src_ok(array['hist']);  -- caught up with ah_hour
   return n;
 end $$;
 revoke execute on function public.ah_hist_refresh() from public, anon, authenticated;
@@ -2054,6 +2079,7 @@ begin
           || case when since > '-infinity' then array[http_header('If-Modified-Since', to_char(since at time zone 'GMT', 'Dy, DD Mon YYYY HH24:MI:SS "GMT"'))]
                   else '{}'::http_header[] end, null, null)::http_request) h;
       out := out || jsonb_build_object(hs::text, st);  -- 304 = nothing new
+      if st = 304 then perform src_ok(array['ah' || hs, 'ahday']); end if;  -- what we have is the latest: checked
       if st = 200 then want := array['ah.yml']; exit; end if;
     end loop;
   end if;
@@ -2097,6 +2123,8 @@ begin
         union all select 'ahday', (select max(at) from ah_day)
         union all select 'hist', (select max(last) from ah_hist_c)
         union all select 'dims', (select max(at) from dim_item)) f where ts is not null),
+    -- when each source was last checked successfully (ms), see src_check
+    'checked', src_checked(),
     'jobs', (select coalesce(jsonb_agg(jsonb_build_object('name', j.jobname, 'schedule', j.schedule, 'active', j.active,
         'last_at', (extract(epoch from l.start_time) * 1000)::bigint, 'last_status', l.status,
         'last_s', round(extract(epoch from l.end_time - l.start_time)::numeric, 1), 'last_msg', left(l.return_message, 300),

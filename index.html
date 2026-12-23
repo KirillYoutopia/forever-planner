@@ -2939,6 +2939,13 @@ function admAgo(ms) {
   const m = Math.round((Date.now() - ms) / 6e4);
   return m < 1 ? "just now" : m < 60 ? m + " min ago" : m < 48 * 60 ? Math.round(m / 60) + " h ago" : Math.round(m / 1440) + " days ago";
 }
+// One Data health row. at = when the data last changed, chk = the last successful check (src_check): a source whose
+// data hasn't changed is still fresh if it was checked. The colour follows the later of the two.
+function srcRow(label, at, chk, amber, red) {
+  const t = Math.max(at || 0, chk || 0) || null, h = t ? (Date.now() - t) / 36e5 : Infinity, c = h > red ? "red" : h > amber ? "amber" : "ok";
+  const old = at && t - at > 30 * 6e4 ? `<br><span class="cap" title="${esc(admWhen(at))}">new data ${esc(admAgo(at))}</span>` : "";
+  return `<tr><td><span class="adm-dot ${c}" aria-hidden="true"></span>${esc(label)}</td><td><span title="${esc(admWhen(t))}">${esc(admAgo(t))}</span>${old}</td><td class="cap">${c === "ok" ? "fresh" : c === "amber" ? "late" : "stale"}</td></tr>`;
+}
 const admWhen = ms => ms ? new Date(ms).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "";
 const admDur = s => s == null ? "" : s < 60 ? Math.round(s) + " s" : Math.floor(s / 60) + " min " + pad2(Math.round(s % 60)) + " s";
 async function loadAdmin() {
@@ -2984,10 +2991,7 @@ function renderAdmin() {
   if (!st) { box.innerHTML = sec("h-adm", "Admin", "", `<p class="empty">${adm.err ? esc(adm.err) : "Loading…"}</p>${adm.err ? refresh : ""}`); return; }
   const fresh = st.fresh || {}, gh = st.gh || {};
   // 1. data health
-  const health = ADM_SRC.map(([k, label, amber, red]) => {
-    const at = fresh[k], h = at ? (Date.now() - at) / 36e5 : Infinity, c = h > red ? "red" : h > amber ? "amber" : "ok";
-    return `<tr><td><span class="adm-dot ${c}" aria-hidden="true"></span>${esc(label)}</td><td title="${esc(admWhen(at))}">${esc(admAgo(at))}</td><td class="cap">${c === "ok" ? "fresh" : c === "amber" ? "late" : "stale"}</td></tr>`;
-  });
+  const chk = st.checked || {}, health = ADM_SRC.map(([k, label, amber, red]) => srcRow(label, fresh[k], chk[k], amber, red));
   // 2. run now
   const runBtn = (what, label, last, note, lastLbl) => `<div class="adm-run"><button type="button" class="ob" data-act="admrun" data-v="${what}" ${adm.busy ? "disabled" : ""}>${adm.busy === what ? "Starting…" : label}</button>
     <span class="cap">${note} ${lastLbl}: ${esc(admAgo(last))}.</span></div>`;
@@ -3021,7 +3025,7 @@ function renderAdmin() {
       <div class="adm-btns">${a ? `<button type="button" class="ob" data-act="admrole" data-id="${esc(p.id)}" data-v="${a.admin ? 0 : 1}" ${self ? "disabled" : ""}>${a.admin ? "Remove admin" : "Make admin"}</button>` : ""}
       <button type="button" class="ob" data-act="admreset" data-id="${esc(p.id)}">${a ? "Reset password" : "Create access"}</button></div></div>`;
   }).join("")}</div><p class="cap">A reset sets the initial password “Forever”. The player will be asked to choose their own on login.</p>`;
-  box.innerHTML = sec("h-admh", "Data health", "When each source was last updated. Amber: late, red: stale.", admTable(["Source", "Updated", ""], health) + `<div class="adm-bar">${refresh}${adm.err ? `<span class="cap adm-red">${esc(adm.err)}</span>` : ""}</div>`)
+  box.innerHTML = sec("h-admh", "Data health", "When each source was last checked successfully, and when new data last came if that was earlier. Amber: late, red: stale.", admTable(["Source", "Checked", ""], health) + `<div class="adm-bar">${refresh}${adm.err ? `<span class="cap adm-red">${esc(adm.err)}</span>` : ""}</div>`)
     + sec("h-admr", "Run now", "", run)
     + sec("h-admj", "Jobs", "Scheduled jobs in the database. Pausing stops a job until you resume it.", admTable(["Job", "Schedule (UTC)", "Last run", "Result", "Failed 24 h", ""], jobs))
     + sec("h-adml", "Recent runs", "The latest database jobs and GitHub jobs, newest first, plus every failure of the last 7 days.", failToggle + (runs.length ? admTable(["When", "Job", "Took", "Result", "Message"], runs) : `<p class="empty">Nothing here.</p>`))
@@ -4460,7 +4464,7 @@ function renderRaidHall() {
 }
 // What's new (#changes), for logged-in players: data status (same sources and thresholds as the admin page, from data the
 // page already has, plus the auction's last snapshot) and the user-facing history from CHANGELOG.md, served next to the page.
-const chg = { md: null, err: false, busy: false, ah: null, ahAt: 0, drawn: "", newN: null }; // newN: entries new on this visit
+const chg = { md: null, err: false, busy: false, ah: null, chk: null, ahAt: 0, drawn: "", newN: null }; // newN: entries new on this visit
 const CHG_SEEN = "wf-seen-changes";
 async function chgLoad() {
   if (chg.busy) return; chg.busy = true;
@@ -4471,6 +4475,7 @@ async function chgLoad() {
   if (view === "changes" && dbRef && Date.now() - chg.ahAt > 5 * 6e4) {
     chg.ahAt = Date.now();
     try { const t = await dbRef.call("ah_totals", { p_house: 113 }); chg.ah = t?.h?.at(-1)?.[0] || null; } catch { chg.ah = null; }
+    try { chg.chk = await dbRef.call("src_checked", {}) || {}; } catch { chg.chk = null; }
     renderChanges();
   }
   chg.busy = false;
@@ -4496,10 +4501,8 @@ function renderChanges() {
   const maxAt = o => Math.max(0, ...Object.values(o || {}).map(x => +x?.at || 0)) || null;
   const src = { roster: +guild?.at || null, chars: maxAt(gchars), levels: Math.max(0, ...glevels.map(r => +r.at || 0)) || null,
     recipes: maxAt(grec), news: +news?.at || null, ah113: chg.ah };
-  const rows = ADM_SRC.filter(([k]) => k in src).map(([k, label, amber, red]) => {
-    const at = src[k], h = at ? (Date.now() - at) / 36e5 : Infinity, c = h > red ? "red" : h > amber ? "amber" : "ok";
-    return `<tr><td><span class="adm-dot ${c}" aria-hidden="true"></span>${esc(label.replace("Auction: PvP Horde", "Auction prices"))}</td><td title="${esc(admWhen(at))}">${esc(admAgo(at))}</td><td class="cap">${c === "ok" ? "fresh" : c === "amber" ? "late" : "stale"}</td></tr>`;
-  });
+  const chk = chg.chk || {}, rows = ADM_SRC.filter(([k]) => k in src).map(([k, label, amber, red]) =>
+    srcRow(label.replace("Auction: PvP Horde", "Auction prices"), src[k], chk[k], amber, red));
   const logs = wlogs.filter(r => r.start).sort((a, b) => b.start - a.start)[0];
   if (logs) rows.push(`<tr><td><span class="adm-dot ok" aria-hidden="true"></span>Raid logs (loaded by hand)</td><td>${esc(admWhen(logs.start))}</td><td class="cap">latest raid night</td></tr>`);
   const list = chg.md ? chgEntries(chg.md) : [];
@@ -4511,7 +4514,7 @@ function renderChanges() {
     : list.map((e, i) => { const m = /^(\d{4}-\d\d-\d\d)(?:\s*[–-]\s*(\d{4}-\d\d-\d\d))?\s*(?:\((.*)\))?$/.exec(e.head), d = s => `${+s.slice(8, 10)} ${MON[+s.slice(5, 7) - 1]}`;
       const when = m ? d(m[1]) + (m[2] ? ` – ${d(m[2])}` : "") : esc(e.head), title = m?.[3] ? chgInline(m[3]) : "";
       return `<div class="chg-e${i < newN ? " new" : ""}"><h3><span class="chg-d">${when}</span>${title ? ` ${title}` : ""}${i < newN ? ` <span class="nbadge">new</span>` : ""}</h3><ul>${e.items.map(t => `<li>${chgInline(t)}</li>`).join("")}</ul></div>`; }).join("");
-  el.innerHTML = `<section class="panel"><div class="panel-head"><h2>Data status</h2><span class="cap">When each source was last updated</span></div>
+  el.innerHTML = `<section class="panel"><div class="panel-head"><h2>Data status</h2><span class="cap">When each source was last checked</span></div>
       <div class="scroll gtable adm-t"><table><thead><tr><th>Source</th><th>Updated</th><th></th></tr></thead><tbody>${rows.join("")}</tbody></table></div>
       <p class="gnote">Green: fresh. Amber: late. Red: stale, something may be stuck (the admin page has the details).</p></section>
     <section class="panel"><div class="panel-head"><h2>What's new</h2><span class="cap">What the site can do, newest first</span></div>${hist}</section>`;
