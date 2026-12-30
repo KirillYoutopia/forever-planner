@@ -58,7 +58,7 @@ if (typeof Deno !== "undefined") Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: { ...CORS, "Access-Control-Allow-Methods": "GET", "Access-Control-Allow-Headers": "*" } });
   if (req.method !== "GET") return new Response("GET only", { status: 405, headers: CORS });
   const base = Deno.env.get("SUPABASE_URL") + "/rest/v1/docs?", key = Deno.env.get("SUPABASE_ANON_KEY") ?? "";
-  const get = async (q: string) => { const r = await fetch(base + q, { headers: { apikey: key, Authorization: "Bearer " + key } });
+  const get = async (q: string) => { const r = await fetch(base + q, { headers: key.startsWith("eyJ") ? { apikey: key, Authorization: "Bearer " + key } : { apikey: key } });
     if (!r.ok) throw new Error("docs " + r.status); return await r.json(); };
   try {
     const [players, roster, logs] = await Promise.all([
