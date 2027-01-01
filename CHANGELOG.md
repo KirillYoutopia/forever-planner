@@ -1,5 +1,9 @@
 # Changelog
 
+## 2027-01-01 (Data status: last check)
+
+- Data status now shows when each source was last checked, not only when something new last arrived. News that simply has nothing newer on Wowhead no longer turns red; a check that really fails still does. When new data is older than the check, it's shown underneath.
+
 ## 2027-01-01 (Shaper's Terrace picture)
 
 - Shaper's Terrace on «Dungeons» now has a picture: Blizzard's official screenshot of the dungeon.
