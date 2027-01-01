@@ -1284,10 +1284,10 @@ select, .add input, .rtools input, .rf select, .rf input { border-radius: var(--
 .hbar { display: grid; grid-template-columns: 96px 1fr 44px; gap: 8px; align-items: center; font-size: 13px; margin: 4px 0; }
 .hbar i { display: block; height: 10px; border-radius: 5px; background: var(--c, var(--bar)); width: var(--w); min-width: 2px; box-shadow: inset 0 0 0 1px var(--line); } /* the outline keeps white (Priest) visible on light */
 .hbar b { text-align: right; font-variant-numeric: tabular-nums; }
-.vbars { display: flex; align-items: flex-end; gap: 6px; height: 120px; }
-.vbars div { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; font-size: 11px; color: var(--muted); gap: 4px; }
-.vbars i { width: 100%; background: var(--bar); border-radius: 4px 4px 0 0; height: var(--h); min-height: 2px; }
-.vbars b { color: var(--fg); font-size: 12px; }
+.ovbars { display: flex; align-items: flex-end; gap: 6px; height: 120px; } /* own class: .vbars belongs to the Guild roster charts on «Главная» */
+.ovbars div { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; font-size: 11px; color: var(--muted); gap: 4px; }
+.ovbars i { width: 100%; background: var(--bar); border-radius: 4px 4px 0 0; height: var(--h); min-height: 2px; }
+.ovbars b { color: var(--fg); font-size: 12px; }
 .ovlog { list-style: none; margin: 0; padding: 0; font-size: 13px; } .ovlog li { display: flex; gap: 8px; padding: 3px 0; align-items: center; }
 .ovlog .in b { color: var(--healer); } .ovlog .out b { color: var(--horde); } .ovlog span { color: var(--muted); min-width: 46px; }
 .journey { display: flex; gap: 10px; overflow-x: auto; padding: 10px 2px 12px; align-items: flex-start; }
@@ -3907,7 +3907,11 @@ let gdung = null, gach = null, gzones = {}; // gzones/{slug}: quest progress per
 const DG_ALIAS = { "Ragefire Chasm or Hall of Thanes": "rfc", "Scarlet Monastery: Graveyard": "smgy", "Scarlet Monastery: Library": "smlib", "Scarlet Monastery: Armory": "smarm",
   "Scarlet Monastery: Cathedral": "smcath", "Scarlet Monastery": "smcath", "The Temple of Atal'Hakkar": "st", "Lower Blackrock Spire": "lbrs", "Upper Blackrock Spire": "ubrs",
   "Maraudon": "mara_wg", "Stratholme: Live": "strat", "Stratholme: Dead": "strat", "Dire Maul: East": "dmaul", "Dire Maul: North": "dmaul", "Dire Maul: West": "dmaul", "The Shaper's Terrace": "shapers" };
-const BOSS_DG = { "Deadmines": "The Deadmines", "Scarlet Monastery": "Scarlet Monastery: Cathedral", "Ragefire Chasm": "Ragefire Chasm or Hall of Thanes", "Hall of Thanes": "Ragefire Chasm or Hall of Thanes" };
+// Boss counters name the place differently from the Spelunker list; each goes to the card of the wing whose end boss it is
+// (King Gordok ends Dire Maul: North, Baron Rivendare Stratholme: Dead). Raid counters (Onyxia's Lair) are not dungeons.
+const BOSS_DG = { "Deadmines": "The Deadmines", "Scarlet Monastery": "Scarlet Monastery: Cathedral", "Ragefire Chasm": "Ragefire Chasm or Hall of Thanes", "Hall of Thanes": "Ragefire Chasm or Hall of Thanes",
+  "Shaper's Terrace": "The Shaper's Terrace", "Sunken Temple": "The Temple of Atal'Hakkar", "Dire Maul": "Dire Maul: North", "Stratholme": "Stratholme: Dead" };
+const dgOfBoss = place => RAIDS.some(r => r.name.toLowerCase() === place.toLowerCase()) ? null : BOSS_DG[place] || place;
 function dgInfo(name) {
   const norm = t => t.toLowerCase().replace(/^the /, "");
   return DUNGEONS.find(d => d.id === DG_ALIAS[name]) || DUNGEONS.find(d => norm(d.name) === norm(name)) || DUNGEONS.find(d => norm(d.name).startsWith(norm(name))) || null;
@@ -3927,10 +3931,12 @@ const DG_ART = { rfc: "ragefire-chasm", wc: "wailing-caverns", dm: "deadmines", 
   smgy: "scarlet-monastery", smlib: "scarlet-monastery", smarm: "scarlet-monastery", smcath: "scarlet-monastery", gnomer: "gnomeregan", rfk: "razorfen-kraul",
   rfd: "razorfen-downs", ulda: "uldaman", zf: "zulfarrak", mara_wg: "maraudon", mara_fc: "maraudon", mara_esf: "maraudon", st: "the-temple-of-atalhakkar",
   brd: "blackrock-depths", lbrs: "lower-blackrock-spire", ubrs: "upper-blackrock-spire", scholo: "scholomance", strat: "stratholme", dmaul: "dire-maul" };
-// The new Forever dungeons: the cover picture of Wowhead's overview guide for each (no guide for Shaper's Terrace yet).
+// The new Forever dungeons: the cover picture of Wowhead's overview guide for each. Shaper's Terrace has no guide, so it uses
+// Blizzard's screenshot from "Explore the New Dungeons of World of Warcraft: Forever" (news 24301455, 1280x720).
 const DG_WH = { lordaeron: 34931, thanes: 34887, excav: 34967, dalaran: 34964, drowned: 35328, kroldok: 35346, alcaz: 35355, blackmaw: 35373 };
+const DG_BLZ = { shapers: "https://bnetcmsus-a.akamaihd.net/cms/content_entry_media/N8SVJYXN9MAU1792014833421.png" };
 const dgArt = (info, size) => !info ? "" : DG_ART[info.id] ? `https://render.worldofwarcraft.com/eu/zones/${DG_ART[info.id]}-${size}.jpg`
-  : DG_WH[info.id] ? `https://wow.zamimg.com/uploads/guide/seo/${DG_WH[info.id]}.jpg` : "";
+  : DG_WH[info.id] ? `https://wow.zamimg.com/uploads/guide/seo/${DG_WH[info.id]}.jpg` : DG_BLZ[info.id] || "";
 // What both the grid and the dungeon page need: per dungeon its end-boss counters per character (or per account).
 function dgData() {
   const chars = astChars(), accts = dgAccounts(), hasList = accts.length > 0;
@@ -3940,7 +3946,8 @@ function dgData() {
   for (const a of accts) for (const [n, amount, done] of a.dg) if (n) { const c = card(n); if (+amount > 0 || done) c.acct.push([a.label, Math.max(1, +amount || 0), a.chars[0]]); }
   for (const s of chars) for (const [cat, name, qty] of gchars[s].ast) {
     const m = /Boss Kills$/.test(cat) && /^(.*?)\s+kills\s+\((.+)\)$/i.exec(name);
-    if (m && +qty > 0) { const c = card(hasList ? BOSS_DG[m[2]] || m[2] : m[2]); (c.bosses[m[1]] ||= {})[s] = +qty; c.stats.add(name); }
+    const dn = m && +qty > 0 && dgOfBoss(m[2]);
+    if (dn) { const c = card(hasList ? dn : m[2]); (c.bosses[m[1]] ||= {})[s] = +qty; c.stats.add(name); }
   }
   if (!hasList) names.sort((a, b) => (dgInfo(a) ? DUNGEONS.indexOf(dgInfo(a)) : 999) - (dgInfo(b) ? DUNGEONS.indexOf(dgInfo(b)) : 999) || a.localeCompare(b));
   const list = names.map(name => {
@@ -4103,7 +4110,7 @@ function renderOverviewPage() {
   el.innerHTML = tiles + tabs + `<div class="ovgrid">
     <div class="ovc"><h3>Classes <label><input type="checkbox" data-act="ovmax"${ovMax ? " checked" : ""}> Level 60 only</label></h3>${bars(cls.map(([k, v]) => [k, v, CLS[k]?.color]), top(cls))}</div>
     <div class="ovc"><h3>Races</h3>${bars(race, top(race))}</div>
-    <div class="ovc"><h3>Level brackets</h3><div class="vbars">${br.map(([k, v]) => `<div><b>${v}</b><i style="--h:${Math.round(v / bm * 100)}%"></i>${k}</div>`).join("")}</div></div>
+    <div class="ovc"><h3>Level brackets</h3><div class="ovbars">${br.map(([k, v]) => `<div><b>${v}</b><i style="--h:${Math.round(v / bm * 100)}%"></i>${k}</div>`).join("")}</div></div>
     <div class="ovc"><h3>Gender <span class="cap">level 10+</span></h3>${bars([["Male", gen.MALE], ["Female", gen.FEMALE]], Math.max(gen.MALE, gen.FEMALE))}</div>
     <div class="ovc"><h3>Guild size</h3>${size}</div>
     <div class="ovc"><h3>Recent changes</h3>${log ? `<ul class="ovlog">${log}</ul>` : `<p class="empty">No one has joined or left yet.</p>`}<p class="gnote"><a href="#guild">All changes →</a></p></div>
@@ -4153,7 +4160,7 @@ function ovGear(g, max) {
   const lo = Math.floor(Math.min(...gs) / st) * st, hi = Math.floor(Math.max(...gs) / st) * st, bk = [];
   for (let b = lo; b <= hi; b += st) bk.push([`${b}`, gs.filter(v => v >= b && v < b + st).length]);
   const bm = Math.max(1, ...bk.map(x => x[1]));
-  return tiles + `<h3 class="sub">GearScore</h3><div class="vbars">${bk.map(([k, v]) => `<div><b>${v}</b><i style="--h:${Math.round(v / bm * 100)}%"></i>${k}+</div>`).join("")}</div>
+  return tiles + `<h3 class="sub">GearScore</h3><div class="ovbars">${bk.map(([k, v]) => `<div><b>${v}</b><i style="--h:${Math.round(v / bm * 100)}%"></i>${k}+</div>`).join("")}</div>
     <h3 class="sub">Readiness</h3><div class="scroll"><table class="ptab rdtab"><thead><tr><th class="l">Character</th><th>Item level</th><th>GearScore</th><th>Enchanted</th><th class="l">Missing enchants</th></tr></thead><tbody>${
     rows.map(r => `<tr><td class="l">${gChip(r.s)}</td><td class="hk">${r.il || "—"}</td><td class="hk">${r.gs || "—"}</td><td class="hk">${r.e ? `${r.e.n} / ${r.e.of}` : "—"}</td><td class="l cm">${r.miss.length ? esc(r.miss.join(", ")) : r.e ? `<span class="ok">none</span>` : ""}</td></tr>`).join("")}</tbody></table></div>
     <p class="gnote">Level 60 characters with a Blizzard profile. Enchantable: back, chest, wrists, hands, feet, weapon and a one-hand or shield off hand.</p>`;
@@ -4192,7 +4199,7 @@ function wlDedupe(list) {
     if (!out.some(o => o.zone === r.zone && o.start < r.end && r.start < o.end)) out.push(r);
   return out;
 }
-let rdPugs = false; // raid page: PUGs (not in the guild roster) folded away until asked for
+let rdPugs = false; // raid night page: PUGs (not in the guild roster) folded away until asked for; the raid page never shows them
 const wlGuild = n => !!guild?.members?.[String(n).toLowerCase().replace(/ /g, "-")];
 const pugBtn = (n, cols) => n ? `<tr><td class="l" colspan="${cols}"><button type="button" class="link" data-act="rdpug">${rdPugs ? "Hide" : "Show"} ${n} ${plural(n, "PUG", "PUGs", "PUGs")}</button></td></tr>` : "";
 const wlWho = n => { const s = n.toLowerCase().replace(/ /g, "-"); return guild?.members?.[s] ? `<button type="button" class="glink" data-act="gchar" data-id="${esc(s)}">${esc(n)}</button>` : esc(n); };
@@ -4239,9 +4246,10 @@ function renderRaidCds() {
   }
   el.innerHTML = `<h3 class="sub">Lockout by lockout</h3>${cards.join("")}<p class="gnote">Green: killed in that lockout; a percentage: the boss's health left on the best wipe; faded: not pulled. Only logged nights count. The weekly reset is assumed to be Wednesday 05:00 CET.</p>`;
 }
-function logCard(r) {
+// pugs: the raid night page (PUGs behind a button); the raid page passes false and shows guild members only.
+function logCard(r, pugs) {
   const d = new Date(r.start), enc = [...new Set(r.fights.map(f => f.enc))], kills = new Set(r.fights.filter(f => f.kill).map(f => f.enc));
-  const dead = r.fights.reduce((a, f) => a + (f.dead?.length || 0), 0);
+  const dead = r.fights.reduce((a, f) => a + (f.dead || []).filter(([n]) => pugs || wlGuild(n)).length, 0);
   return `<div class="wl"><div class="wl-head"><a href="#run/${encodeURIComponent(r.code)}"><b>${d.getDate()} ${MON[d.getMonth()]}, ${d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}</b> · Raid detail →</a><span class="cap">${Math.round((r.end - r.start) / 6e4)} min · ${r.fights.length} ${plural(r.fights.length, "pull", "pulls", "pulls")} · ${kills.size} ${plural(kills.size, "kill", "kills", "kills")} · ${dead} ${plural(dead, "death", "deaths", "deaths")}${r.owner ? ` · logged by ${esc(r.owner)}` : ""}</span>
     <a class="cap" href="https://forever.warcraftlogs.com/reports/${encodeURIComponent(r.code)}" target="_blank" rel="noopener">Open on Warcraft Logs ↗</a></div>${
     enc.map(e => {
@@ -4249,8 +4257,8 @@ function logCard(r) {
       return `<div class="wl-boss"><b>${esc(fs[0].name)}</b> <span class="cap">${fs.length} ${plural(fs.length, "pull", "pulls", "pulls")}${k ? "" : `, best ${Math.min(...fs.map(f => f.pct)).toFixed(1)}% left`}</span>
         <div class="wl-pulls">${fs.map(f => f.kill ? `<span class="wl-pull kill">Kill ${mmss(f.d)}</span>` : `<span class="wl-pull" title="Wipe after ${mmss(f.d)}">${f.pct.toFixed(1)}%</span>`).join("")}</div>${
         k?.p?.length ? `<div class="scroll"><table class="ptab"><thead><tr><th>Player</th><th>Spec</th><th>DPS / HPS</th><th>Parse</th></tr></thead><tbody>${
-          [...k.p].sort((a, b) => wlGuild(b[0]) - wlGuild(a[0])).filter(x => rdPugs || wlGuild(x[0])).map(([n, cls, spec, role, amt, pct]) => { const c = CLASSES.find(x => x.id === cls);
-            return `<tr><td>${c ? cdot(c) : ""}${wlWho(n)}</td><td>${esc(spec)}${role === "healers" ? " (heal)" : role === "tanks" ? " (tank)" : ""}</td><td class="hk">${fmtN(Math.round(amt))}</td><td>${pct == null ? `<span class="z">—</span>` : `<b class="pc-${parseCls(pct)}">${pct}</b>`}</td></tr>`; }).join("")}${pugBtn(k.p.filter(x => !wlGuild(x[0])).length, 4)}</tbody></table></div>` : ""}</div>`;
+          [...k.p].sort((a, b) => wlGuild(b[0]) - wlGuild(a[0])).filter(x => (pugs && rdPugs) || wlGuild(x[0])).map(([n, cls, spec, role, amt, pct]) => { const c = CLASSES.find(x => x.id === cls);
+            return `<tr><td>${c ? cdot(c) : ""}${wlWho(n)}</td><td>${esc(spec)}${role === "healers" ? " (heal)" : role === "tanks" ? " (tank)" : ""}</td><td class="hk">${fmtN(Math.round(amt))}</td><td>${pct == null ? `<span class="z">—</span>` : `<b class="pc-${parseCls(pct)}">${pct}</b>`}</td></tr>`; }).join("")}${pugs ? pugBtn(k.p.filter(x => !wlGuild(x[0])).length, 4) : ""}</tbody></table></div>` : ""}</div>`;
     }).join("")}</div>`;
 }
 function renderRaid() {
@@ -4263,7 +4271,9 @@ function renderRaid() {
   document.title = R.name + " · " + DOC_TITLE;
   if (!logs.length) { el.innerHTML = back + hero + `<p class="empty">${wlogs.length ? "No logs for this raid yet." : "Loading…"}</p>`; return; }
   const day = t => { const d = new Date(t); return `${d.getDate()} ${MON[d.getMonth()]}`; };
-  const killed = bosses.filter(b => b.pulls.some(f => f.kill)), dead = pulls.reduce((a, f) => a + (f.dead?.length || 0), 0);
+  // guild members only: PUGs are shown only on a raid night's own page (#run)
+  const gDead = f => (f.dead || []).filter(([n]) => wlGuild(n));
+  const killed = bosses.filter(b => b.pulls.some(f => f.kill)), dead = pulls.reduce((a, f) => a + gDead(f).length, 0);
   const tiles = cTiles([["Bosses killed", `${killed.length} / ${bosses.length}`], ["Raid nights", logs.length], ["Pulls", `${pulls.length} · ${pulls.filter(f => !f.kill).length} wipes`],
     ["Time on bosses", `${Math.round(pulls.reduce((a, f) => a + f.d, 0) / 6e4)} min`], ["Deaths", dead]]);
   // bosses: one bar per pull, height = how far the boss got (100% = kill); a gap between nights
@@ -4272,7 +4282,7 @@ function renderRaid() {
     const bars = ps.map((f, i) => `<i class="${f.kill ? "k" : ""}${i && f.night !== ps[i - 1].night ? " n" : ""}" style="height:${Math.max(4, 100 - f.pct)}%" title="${esc(`${day(f.at)}, pull ${i + 1}: ${f.kill ? "kill" : f.pct.toFixed(1) + "% left"}, ${mmss(f.d)}`)}"></i>`).join("");
     return `<tr><td class="l"><b>${esc(b.n)}</b></td><td class="l">${k >= 0 ? `<span class="ok">Killed ${day(ps[k].at)}</span>` : ps.length ? `best ${Math.min(...wipes.map(f => f.pct)).toFixed(1)}% left` : `<span class="z">not pulled</span>`}</td>
       <td class="hk">${ps.length || ""}</td><td class="hk">${k >= 0 ? k + 1 : ""}</td><td class="hk">${kills.length ? mmss(Math.min(...kills.map(f => f.d))) : ""}</td>
-      <td class="hk">${ps.reduce((a, f) => a + (f.dead?.length || 0), 0) || ""}</td><td class="l">${ps.length ? `<div class="rbars">${bars}</div>` : ""}</td></tr>`;
+      <td class="hk">${ps.reduce((a, f) => a + gDead(f).length, 0) || ""}</td><td class="l">${ps.length ? `<div class="rbars">${bars}</div>` : ""}</td></tr>`;
   };
   const bossTab = `<h3 class="sub">Bosses</h3><div class="scroll"><table class="ptab rdtab"><thead><tr><th class="l">Boss</th><th class="l">Status</th><th>Pulls</th><th>Kill on pull</th><th>Best kill</th><th>Deaths</th><th class="l">Pulls, night by night</th></tr></thead><tbody>${bosses.map(brow).join("")}</tbody></table></div>
     <p class="gnote">Each bar is one pull: how far the boss's health went down (full green bar = kill). Hover a bar for details.</p>`;
@@ -4295,7 +4305,7 @@ function renderRaid() {
   }
   const avg = a => { a = a.filter(v => v != null); return a.length ? a.reduce((s, v) => s + v, 0) / a.length : null; };
   const all = Object.values(P).filter(x => x.pulls).sort((a, b) => wlGuild(b.n) - wlGuild(a.n) || a.cls.localeCompare(b.cls) || a.n.localeCompare(b.n));
-  const pugN = all.filter(x => !wlGuild(x.n)).length, rows = rdPugs ? all : all.filter(x => wlGuild(x.n));
+  const rows = all.filter(x => wlGuild(x.n));
   const anyKill = rows.some(x => x.role), anyInt = rows.some(x => x.int);
   const pc = (x, c) => { const v = Math.round((x.cat[c] || 0) / x.pulls * 100); return v ? `<span class="cc" style="--p:${v}">${v}%</span>` : ""; };
   const cats = Object.keys(CONS_CAT).filter(c => rows.some(x => x.cat[c]));
@@ -4304,13 +4314,13 @@ function renderRaid() {
     rows.map(x => { const c = CLASSES.find(k => k.id === x.cls), heal = x.role === "healers", a = avg(heal ? x.hps : x.dps);
       return `<tr><td class="l">${c ? cdot(c) : ""}${wlWho(x.n)}</td><td class="hk">${x.il || `<span class="z">—</span>`}</td><td class="hk">${x.pulls}</td><td class="hk">${x.dead}</td><td class="hk">${x.first || ""}</td>${
         anyKill ? `<td class="hk">${a == null ? `<span class="z">—</span>` : fmtN(Math.round(a)) + (heal ? " HPS" : "")}</td><td>${x.parse.length ? `<b class="pc-${parseCls(Math.max(...x.parse))}">${Math.max(...x.parse)}</b>` : `<span class="z">—</span>`}</td>` : ""}${
-        anyInt ? `<td class="hk">${x.int || ""}</td>` : ""}${cats.map(k => `<td title="${esc([...x.names].filter(m => (cons[m] || "potion") === k).join(", "))}">${pc(x, k)}</td>`).join("")}</tr>`; }).join("")}${pugBtn(pugN, 5 + (anyKill ? 2 : 0) + (anyInt ? 1 : 0) + cats.length)}</tbody></table></div>
+        anyInt ? `<td class="hk">${x.int || ""}</td>` : ""}${cats.map(k => `<td title="${esc([...x.names].filter(m => (cons[m] || "potion") === k).join(", "))}">${pc(x, k)}</td>`).join("")}</tr>`; }).join("")}</tbody></table></div>
     <p class="gnote">Consumables: share of the player's pulls with that kind of buff active, found by buff name (hover for the names). Item level: the highest WCL saw in the last log. Died first: first death of a wipe.${anyInt ? " Interrupt casts are attempts (Kick, Pummel, Counterspell…), not confirmed interrupts." : " No interrupt casts in these logs."}</p>`;
   // deaths: what kills us
-  const by = {}; for (const f of pulls) for (const [, , ab] of f.dead || []) by[ab || "Unknown"] = (by[ab || "Unknown"] || 0) + 1;
+  const by = {}; for (const f of pulls) for (const [, , ab] of gDead(f)) by[ab || "Unknown"] = (by[ab || "Unknown"] || 0) + 1;
   const deathHtml = dead ? `<h3 class="sub">What kills us</h3><div class="rdeath">${Object.entries(by).sort((a, b) => b[1] - a[1]).map(([a, n]) => `<span>${esc(a)} · <b>${n}</b></span>`).join("")}</div>` : "";
-  el.innerHTML = back + hero + tiles + bossTab + playerTab + deathHtml + `<h3 class="sub">Raid nights</h3>` + [...logs].reverse().map(logCard).join("")
-    + `<p class="gnote">From Warcraft Logs (personal logs for now). Parse: WCL's percentile for the spec on that boss, by DPS, and by HPS for healers.</p>`;
+  el.innerHTML = back + hero + tiles + bossTab + playerTab + deathHtml + `<h3 class="sub">Raid nights</h3>` + [...logs].reverse().map(r => logCard(r, false)).join("")
+    + `<p class="gnote">From Warcraft Logs (personal logs for now). Guild members only: PUGs are listed on each raid night's own page. Parse: WCL's percentile for the spec on that boss, by DPS, and by HPS for healers.</p>`;
 }
 // Raid detail (#run/<code>): one raid night (one report) in depth, in the style of the old Streamlit "Raid Detail":
 // who came, damage and healing over the whole night, deaths in order, consumables. #raid/<id> stays the raid as a place
@@ -4358,7 +4368,7 @@ function renderRun() {
     ? ["tanks", "healers", "dps"].map(k => { const l = rows.filter(x => x.role === k).sort((a, b) => (k === "healers" ? b.heal - a.heal : b.dmg - a.dmg)); return l.length ? `<h4 class="cc-h4">${{ tanks: "Tanks", healers: "Healers", dps: "DPS" }[k]} · ${l.length}</h4>${table(l, false)}` : ""; }).join("")
       + (pugN ? `<p><button type="button" class="link" data-act="rdpug">${rdPugs ? "Hide" : "Show"} ${pugN} ${plural(pugN, "PUG", "PUGs", "PUGs")}</button></p>` : "")
     : table(rows, true));
-  const bosses = `<h3 class="sub">Bosses this night</h3>` + logCard(r).replace(/^<div class="wl"><div class="wl-head">[\s\S]*?<\/div>/, `<div class="wl">`);
+  const bosses = `<h3 class="sub">Bosses this night</h3>` + logCard(r, true).replace(/^<div class="wl"><div class="wl-head">[\s\S]*?<\/div>/, `<div class="wl">`);
   const deaths = r.fights.flatMap((f, i) => (f.dead || []).map(([n, ms, ab]) => ({ f, i, n, ms, ab }))).filter(x => rdPugs || wlGuild(x.n));
   const by = {}; for (const x of deaths) by[x.ab || "Unknown"] = (by[x.ab || "Unknown"] || 0) + 1;
   const deathHtml = deaths.length ? `<h3 class="sub">Deaths <span class="cap">${rdPugs ? "everyone" : "guild members"}</span></h3><div class="rdeath">${Object.entries(by).sort((a, b) => b[1] - a[1]).map(([a, n]) => `<span>${esc(a)} · <b>${n}</b></span>`).join("")}</div>
@@ -5212,7 +5222,8 @@ function cmpRuns(c) {
   const r = {};
   for (const [cat, name, qty] of Array.isArray(c?.ast) ? c.ast : []) {
     const m = /Boss Kills$/.test(cat) && /^(.*?)\s+kills\s+\((.+)\)$/i.exec(name);
-    if (m && +qty > 0) { const dn = BOSS_DG[m[2]] || m[2]; r[dn] = Math.max(r[dn] || 0, +qty); }
+    const dn = m && +qty > 0 && dgOfBoss(m[2]);
+    if (dn) r[dn] = Math.max(r[dn] || 0, +qty);
   }
   return r;
 }

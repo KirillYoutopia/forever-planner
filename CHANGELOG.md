@@ -1,8 +1,25 @@
 # Changelog
 
-## 2026-12-23 (Data status: last check)
+## 2027-01-01 (Data status: last check)
 
 - Data status now shows when each source was last checked, not only when something new last arrived. News that simply has nothing newer on Wowhead no longer turns red; a check that really fails still does. When new data is older than the check, it's shown underneath.
+
+## 2027-01-01 (Shaper's Terrace picture)
+
+- Shaper's Terrace on «Dungeons» now has a picture: Blizzard's official screenshot of the dungeon.
+
+## 2027-01-01 (Dungeons: no more doubles)
+
+- «Dungeons» no longer lists Onyxia's Lair: it's a raid and lives on «Raids».
+- Shaper's Terrace, Sunken Temple, Dire Maul and Stratholme no longer have a second card. The per-character end-boss kills now show on the right card: Shaper's Terrace, Sunken Temple, Dire Maul: North (King Gordok) and Stratholme: Dead (Baron Rivendare).
+
+## 2027-01-01 (Raid pages: guild only)
+
+- A raid's page (Raids → pick a raid) now shows only our guild: no more PUGs behind «Show PUGs» in the players and kill tables, and deaths and «What kills us» count only guild members. PUGs are still there on each raid night's own page («Raid detail →»).
+
+## 2027-01-01 (fix)
+
+- Fixed: the bar charts in «Guild roster» on the home page (classes, races, levels, gender, roles) showed only numbers, with flat grey lines instead of bars. The bars and class colours are back.
 
 ## 2026-12-20 (New home page: three trial layouts)
 
