@@ -50,7 +50,8 @@ def rpc(fn, args):
     for attempt in range(3):  # a 5xx (e.g. one statement over anon's 3 s timeout while the database is busy) is tried again
         try:
             with urllib.request.urlopen(req, timeout=120) as r:
-                return json.load(r)
+                body = r.read()  # a function that returns void (wcl_put, wcl_char_put) answers 204 with no body
+                return json.loads(body) if body.strip() else None
         except urllib.error.HTTPError as e:  # the server's message says why (denied, bad time, ...)
             msg = f'{fn}: HTTP {e.code} {e.read().decode(errors="replace")[:300]}'
             if e.code < 500 or attempt == 2:
