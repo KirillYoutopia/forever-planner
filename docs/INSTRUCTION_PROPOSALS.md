@@ -2,7 +2,7 @@
 
 Proposed changes to CLAUDE.md files. Not active until approved.
 
-## 2026-12-01: project CLAUDE.md, auction watchlist and alerts (PROPOSED)
+## 2026-12-01: project CLAUDE.md, auction watchlist and alerts (APPLIED 2027-01-01, approved by the owner)
 
 **Reason:** new stored field and RPC (applied live 2026-12-01 with the user's approval), plus page-side alerts.
 
@@ -18,7 +18,7 @@ Proposed changes to CLAUDE.md files. Not active until approved.
    - Watchlist tab (`ahWatchHtml`, star `ahStar` / action `ahfav`, limits `ahlo` / `ahhi`). Alerts (`notify`, `notifyCheck` in `render()`, `ahAlertPoll` every 10 min via the RPC `ah_watch(house, ids)` on house 113) work only while the site is open; settings in localStorage `wf-notif`, crossed limits in `wf-nprice:<player>`. Push when the site is closed (Discord) is planned, not built.
    ```
 
-## 2026-12-01: project CLAUDE.md, item levels (PROPOSED)
+## 2026-12-01: project CLAUDE.md, item levels (DROPPED 2027-01-01 by the owner: outdated, Wowhead fallback added 2026-12-14 and CLAUDE.md already describes it)
 
 **Reason:** around 2026-11-25 Blizzard's API stopped returning `equipped_item_level` and each equipped item's `level`; the sync
 now fills them from Blizzard's static item data (applied live 2026-12-01 with the user's approval). The user decided item
