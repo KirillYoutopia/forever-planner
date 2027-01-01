@@ -1,5 +1,9 @@
 # Changelog
 
+## 2027-01-01 (Shaper's Terrace picture)
+
+- Shaper's Terrace on «Dungeons» now has a picture: Blizzard's official screenshot of the dungeon.
+
 ## 2027-01-01 (Dungeons: no more doubles)
 
 - «Dungeons» no longer lists Onyxia's Lair: it's a raid and lives on «Raids».
