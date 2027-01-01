@@ -3927,10 +3927,12 @@ const DG_ART = { rfc: "ragefire-chasm", wc: "wailing-caverns", dm: "deadmines", 
   smgy: "scarlet-monastery", smlib: "scarlet-monastery", smarm: "scarlet-monastery", smcath: "scarlet-monastery", gnomer: "gnomeregan", rfk: "razorfen-kraul",
   rfd: "razorfen-downs", ulda: "uldaman", zf: "zulfarrak", mara_wg: "maraudon", mara_fc: "maraudon", mara_esf: "maraudon", st: "the-temple-of-atalhakkar",
   brd: "blackrock-depths", lbrs: "lower-blackrock-spire", ubrs: "upper-blackrock-spire", scholo: "scholomance", strat: "stratholme", dmaul: "dire-maul" };
-// The new Forever dungeons: the cover picture of Wowhead's overview guide for each (no guide for Shaper's Terrace yet).
+// The new Forever dungeons: the cover picture of Wowhead's overview guide for each. Shaper's Terrace has no guide, so it uses
+// Blizzard's screenshot from "Explore the New Dungeons of World of Warcraft: Forever" (news 24301455, 1280x720).
 const DG_WH = { lordaeron: 34931, thanes: 34887, excav: 34967, dalaran: 34964, drowned: 35328, kroldok: 35346, alcaz: 35355, blackmaw: 35373 };
+const DG_BLZ = { shapers: "https://bnetcmsus-a.akamaihd.net/cms/content_entry_media/N8SVJYXN9MAU1792014833421.png" };
 const dgArt = (info, size) => !info ? "" : DG_ART[info.id] ? `https://render.worldofwarcraft.com/eu/zones/${DG_ART[info.id]}-${size}.jpg`
-  : DG_WH[info.id] ? `https://wow.zamimg.com/uploads/guide/seo/${DG_WH[info.id]}.jpg` : "";
+  : DG_WH[info.id] ? `https://wow.zamimg.com/uploads/guide/seo/${DG_WH[info.id]}.jpg` : DG_BLZ[info.id] || "";
 // What both the grid and the dungeon page need: per dungeon its end-boss counters per character (or per account).
 function dgData() {
   const chars = astChars(), accts = dgAccounts(), hasList = accts.length > 0;
