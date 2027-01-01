@@ -2064,6 +2064,10 @@ begin
   foreach wf in array want loop
     out := out || jsonb_build_object(wf, gh_dispatch(wf));  -- 204 = started
   end loop;
+  -- A refused start (e.g. 401 from an expired gh_token, 22 Dec 2026) must fail the pg_cron run, not pass as "succeeded".
+  if exists (select 1 from jsonb_each_text(out) e where e.key like '%.yml' and e.value <> '204') then
+    raise exception 'gh_dispatch refused: %', out;
+  end if;
   return out;
 end $$;
 revoke execute on function public.ah_poll() from public, anon, authenticated;
