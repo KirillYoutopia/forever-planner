@@ -6,6 +6,7 @@ You're working on the guild site of a small WoW Forever group (Kute Expats, EU, 
 - `index.html`: the entire app. Vanilla JS and CSS in one file. No framework, no build step.
 - `old.html`: the previous version of the site, kept unchanged. `v2.html` only redirects old links to `index.html` (keeping the `#...` part).
 - `supabase/functions/modelviewer`: Edge Function that proxies Wowhead's 3D model viewer files for the character card.
+- `supabase/functions/widget`: Edge Function (JWT verification off, read-only) that returns a small JSON summary for Kirill's iPhone widget (Claude app): this lockout's raid progress from `wlogs` and the core players' mains. Its `RESET_0`/`RAIDS` copy the page's; keep them in step.
 - `store.js`: Supabase adapter. It copies the old claude.ai storage interface, so the page code stays the same:
   - `db.collection(name).onSnapshot(cb)` gets `{ docs: [{ id, data() }] }`. `.add(data)` and `.doc(id)` are also available.
   - `db.doc("coll/id")` has `.update(patch)` (deep merge), `.set(data)`, `.delete()` and `.onSnapshot(cb)`.
