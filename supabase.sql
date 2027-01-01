@@ -2033,11 +2033,14 @@ grant execute on function public.dim_item_ids(), public.dim_item_get(int) to ano
 --   insert into public.bnet_config (k, v) values ('gh_token', '...') on conflict (k) do update set v = excluded.v;
 -- Optional 'gh_repo' (default KirillYoutopia/forever-planner). Last starts are kept in bnet_config 'gh_started:<workflow>'.
 -- Starts a GitHub workflow of this repo (ah.yml, dims.yml) and notes when, for the cooldowns. Used by ah_poll() and admin_run().
-create or replace function public.gh_dispatch(p_wf text)
+-- p_inputs (2027-01-01): the workflow's inputs, e.g. {"find": "true"} for wcl.yml; the old one-argument version is dropped.
+drop function if exists public.gh_dispatch(text);
+create or replace function public.gh_dispatch(p_wf text, p_inputs jsonb default '{}'::jsonb)
 returns int language plpgsql security definer set search_path = public, extensions as $$
 declare tok text; repo text; st int;
 begin
-  if p_wf not in ('ah.yml', 'dims.yml') then raise exception 'unknown workflow'; end if;
+  if p_wf not in ('ah.yml', 'dims.yml', 'wcl.yml') then raise exception 'unknown workflow'; end if;
+  if jsonb_typeof(p_inputs) <> 'object' then raise exception 'bad inputs'; end if;
   select v into tok from bnet_config where k = 'gh_token';
   if coalesce(tok, '') = '' then raise exception 'no gh_token'; end if;
   repo := coalesce((select v from bnet_config where k = 'gh_repo'), 'KirillYoutopia/forever-planner');
@@ -2046,13 +2049,19 @@ begin
   select h.status into st from http(('POST', format('https://api.github.com/repos/%s/actions/workflows/%s/dispatches', repo, p_wf),
     array[http_header('Authorization', 'Bearer ' || tok), http_header('Accept', 'application/vnd.github+json'),
           http_header('User-Agent', 'forever-planner-poll')],
-    'application/json', '{"ref":"main"}')::http_request) h;
+    'application/json', jsonb_build_object('ref', 'main', 'inputs', p_inputs)::text)::http_request) h;
   if st = 204 then
     insert into bnet_config (k, v) values ('gh_started:' || p_wf, now()::text) on conflict (k) do update set v = excluded.v;
   end if;
   return st;
 end $$;
-revoke execute on function public.gh_dispatch(text) from public, anon, authenticated;
+revoke execute on function public.gh_dispatch(text, jsonb) from public, anon, authenticated;
+
+-- Daily Warcraft Logs (2027-01-01, Kirill): new raid reports of our 60s (wcl.py --find), then streamers' and friends'
+-- rankings (--watch). 04:40 UTC, after the evening raids, away from guild-sync (:07) and cron-clean (03:17).
+-- A refused dispatch (not 204) raises, so pg_cron shows the run as failed.
+select cron.schedule('wcl-daily', '40 4 * * *', $c$do $d$ declare st int := public.gh_dispatch('wcl.yml', '{"find": "true", "watch": "true"}');
+  begin if st <> 204 then raise exception 'wcl.yml dispatch: HTTP %', st; end if; end $d$$c$);
 
 create or replace function public.ah_poll()
 returns jsonb language plpgsql security definer set search_path = public, extensions as $$

@@ -4,13 +4,14 @@
     py scripts/wcl.py                                                        # refresh every stored report
     py scripts/wcl.py --out x.json CODE                                      # only print, no Supabase write
     py scripts/wcl.py --watch                                                # streamers and friends: raid rankings per character
+    py scripts/wcl.py --find                                                 # new raid reports of our level 60s (daily job)
 
 A report is stored as docs wlogs/{code} through wcl_put (supabase.sql, guarded by AH_SECRET): fights, wipe percentages,
 and per kill each player's DPS (HPS for healers) with the WCL parse. Raw events are never stored.
 WoW Forever reports are read through www.warcraftlogs.com: forever.warcraftlogs.com's API refuses keys that are not
 opted into its new rate limits, so --watch (character lookups, which only the Forever API has) uses WCLF; the key is opted in since 2026-12-16. Credentials: WCL_CLIENT_ID / WCL_CLIENT_SECRET (+ AH_SECRET) from the environment or --env.
 """
-import argparse, base64, json, os, re, sys, time, urllib.request
+import argparse, base64, json, os, re, sys, time, urllib.error, urllib.request
 
 sys.path.insert(0, os.path.dirname(__file__))
 from ah import setting, rpc  # same .env reading and Supabase RPC as the auction job
@@ -202,11 +203,19 @@ def selftest():
     logs = [{'id': 'a', 'zone': 'Z', 'start': 100, 'end': 200}, {'id': 'b', 'zone': 'Y', 'start': 100, 'end': 200}]
     assert dup_of({'zone': {'name': 'Z'}, 'startTime': 150, 'endTime': 300}, logs) == 'a'
     assert dup_of({'zone': {'name': 'Z'}, 'startTime': 200, 'endTime': 300}, logs) is None  # the next night
+    logs[1]['bosses'] = [[7, 'B']]
+    assert dup_of({'zone': {'name': 'X'}, 'startTime': 150, 'endTime': 300, 'fights': [{'encounterID': 7}]}, logs) == 'b'  # filed under the wrong zone
+    assert dup_of({'zone': {'name': 'X'}, 'startTime': 150, 'endTime': 300, 'fights': [{'encounterID': 8}]}, logs) is None  # another raid at the same time
     n = {'start': 1000, 'end': 9000, 'il': {'Us X': 60, 'Pug': 58}, 'cls': {'Us X': 'Mage', 'Pug': 'Rogue'},
          'fights': [{'s': 100, 'd': 50, 'dps': {'Pug': 1}, 'p': []}, {'s': 500, 'd': 200, 'dps': {'Us X': 2, 'Pug': 1}, 'p': []}]}
     n = ours(n, {'us-x': {}})
     assert (n['start'], n['end'], [f['s'] for f in n['fights']], n['il']) == (1500, 1700, [0], {'Us X': 60, 'Pug': 58}), n  # we joined at the 2nd pull
     assert ours({'fights': [{'s': 0, 'd': 1, 'dps': {'Pug': 1}}]}, {'us-x': {}}) is None
+    rb = {'masterData': {'actors': [{'id': 1, 'name': 'Us X'}, {'id': 2, 'name': 'Pug'}]}, 'fights': [{'friendlyPlayers': [2]}]}
+    assert not boss_pull_ours(rb, {'us-x': {}})
+    rb['fights'].append({'friendlyPlayers': [2, 1]})
+    assert boss_pull_ours(rb, {'us-x': {}})
+    assert 'c1: character(name: "Us X"' in QR(['Pug', 'Us X'])
     print('selftest ok')
 
 
@@ -220,10 +229,20 @@ def docs(coll, select='id'):
         return json.load(r)
 
 
+def boss_pull_ours(r, members):
+    """True when a guild member is among the players of at least one boss pull (from the report's own actor list)."""
+    slug = lambda n: str(n).lower().replace(' ', '-')
+    names = {a['id']: a['name'] for a in (r.get('masterData') or {}).get('actors') or []}
+    return any(slug(names.get(i, '')) in members for f in r.get('fights') or [] for i in f.get('friendlyPlayers') or [])
+
+
 def dup_of(r, logs):
-    """The stored report of the same raid night (same zone, overlapping times), if any: two members logging one raid."""
+    """The stored report of the same raid night (overlapping times, and the same zone or one of its bosses pulled), if any:
+    two members logging one raid. The boss check catches a recording that WCL filed under the wrong zone."""
     z = (r.get('zone') or {}).get('name', '')
-    return next((d['id'] for d in logs if d.get('zone') == z and (d.get('start') or 0) < r['endTime'] and r['startTime'] < (d.get('end') or 0)), None)
+    enc = {f.get('encounterID') for f in r.get('fights') or []}
+    same = lambda d: d.get('zone') == z or bool(enc & {b[0] for b in d.get('bosses') or []})
+    return next((d['id'] for d in logs if same(d) and (d.get('start') or 0) < r['endTime'] and r['startTime'] < (d.get('end') or 0)), None)
 
 
 # Streamers and friends (wchars): what WCL knows about each one. Per raid zone, by DPS and by HPS (the page shows the
@@ -258,6 +277,31 @@ def wshape(c):
     return {'at': int(time.time() * 1000), 'wid': c['id'], 'cls': c.get('classID'), 'z': z, 'rep': rep}
 
 
+# --find: the latest reports of every guild member at level 60 (Forever API, one request for all of them). New raid
+# reports from the last FIND_DAYS days are loaded by the normal rules: a second recording of a stored night, a report that
+# WCL can't read, and a night with no guild member in any boss pull are skipped. Stored reports are not refreshed.
+FIND_DAYS = 7
+QR = lambda names: '{ characterData { ' + ' '.join(
+    f'c{i}: character(name: {json.dumps(n)}, serverSlug: "pvp", serverRegion: "eu") {{ recentReports(limit: 10) {{ data {{ code startTime zone {{ id }} }} }} }}'
+    for i, n in enumerate(names)) + ' } }'
+
+
+def find(tok, members, have, now_ms):
+    """Codes of raid reports (ZONES) by our 60s from the last FIND_DAYS days that are not stored yet, oldest first."""
+    names = sorted(f"{m['name']} {m['surname']}".strip() if m.get('surname') else m['name']
+                   for m in members.values() if (m.get('level') or 0) >= 60 and m.get('name'))
+    if not names:
+        return []
+    d = gql(tok, QR(names), host=WCLF)['characterData']
+    seen = {}
+    for c in d.values():
+        for x in ((c or {}).get('recentReports') or {}).get('data') or []:
+            if (x.get('zone') or {}).get('id') in ZONES and x['startTime'] >= now_ms - FIND_DAYS * 86400000 and x['code'] not in have:
+                seen[x['code']] = x['startTime']
+    print('find:', len(names), 'characters at 60,', len(seen), 'new raid reports')
+    return sorted(seen, key=seen.get)
+
+
 def watch(tok, secret, out):
     done = {d['id']: d.get('at') or 0 for d in docs('wranks', 'id,at:data->at')}
     for d in sorted(docs('wchars', 'id,name:data->name,surname:data->surname,region:data->region,deleted:data->deleted,cls:data->cls'),
@@ -271,6 +315,10 @@ def watch(tok, secret, out):
             if 'points' not in str(e):
                 raise
             print('WCL hourly limit reached; the rest next run'); break
+        except urllib.error.HTTPError as e:
+            if e.code != 429:
+                raise
+            print('WCL hourly limit reached (HTTP 429); the rest next run'); break
         if not c:
             print(d['id'], 'not on Warcraft Logs'); continue
         s = wshape(c)
@@ -287,6 +335,7 @@ def main():
     ap.add_argument('--env', help='.env file with the credentials (local runs)')
     ap.add_argument('--out', help='write the summaries to this JSON file instead of Supabase')
     ap.add_argument('--watch', action='store_true', help='streamers and friends: raid rankings per character (Forever API)')
+    ap.add_argument('--find', action='store_true', help='also look for new raid reports of our 60s; stored reports are not refreshed')
     ap.add_argument('--selftest', action='store_true')
     a = ap.parse_args()
     if a.selftest:
@@ -307,8 +356,7 @@ def main():
     secret = None if a.out else setting('AH_SECRET', a.env)
     if not a.out and not secret:
         sys.exit('AH_SECRET is not set')
-    have = {d['id']: d for d in docs('wlogs', 'id,zone:data->zone,start:data->start,end:data->end')}
-    codes = list(dict.fromkeys(codes + ([] if a.out else list(have))))
+    have = {d['id']: d for d in docs('wlogs', 'id,zone:data->zone,start:data->start,end:data->end,bosses:data->bosses')}
     cid, sec = setting('WCL_CLIENT_ID', a.env), setting('WCL_CLIENT_SECRET', a.env)
     if not cid or not sec:
         sys.exit('WCL_CLIENT_ID / WCL_CLIENT_SECRET are not set')
@@ -316,17 +364,34 @@ def main():
     if not roster:
         sys.exit('guild roster not found')
     tok, out = token(cid, sec), {}
+    if a.find:
+        codes = list(dict.fromkeys(codes + find(token(cid, sec, WCLF), roster, have, int(time.time() * 1000))))
+    elif not a.out:
+        codes = list(dict.fromkeys(codes + list(have)))
     for c in codes:
-        r = gql(tok, Q, c=c)['reportData']['report']
+        try:
+            r = gql(tok, Q, c=c)['reportData']['report']
+        except SystemExit as e:  # a report WCL can't read stops only itself in a --find run
+            if not a.find:
+                raise
+            print(c, 'WCL error, skipped:', str(e)[:200]); continue
         if not r:
             print(c, 'not found (private or deleted)'); continue
         dup = None if c in have else dup_of(r, have.values())
         if dup:
             print(c, f'same raid as {dup} (another member logged it): skipped'); continue
-        s = ours(add_details(shape(c, r), r, *details(tok, c, r)), roster)
+        if c not in have and not boss_pull_ours(r, roster):  # cheap check before the detail requests
+            print(c, 'no guild member in any boss pull: skipped'); continue
+        try:
+            s = ours(add_details(shape(c, r), r, *details(tok, c, r)), roster)
+        except SystemExit as e:
+            if not a.find:
+                raise
+            print(c, 'WCL error, skipped:', str(e)[:200]); continue
         if not s:
             print(c, 'no guild member in any pull: skipped'); continue
         out[c] = s
+        have[c] = {'id': c, 'zone': s['zone'], 'start': s['start'], 'end': s['end'], 'bosses': s['bosses']}  # a second recording later in this run is a duplicate
         print(c, s['zone'], len(s['fights']), 'pulls,', sum(f['kill'] for f in s['fights']), 'kills,', len(json.dumps(s)) // 1024, 'KB')
         if not a.out:
             rpc('wcl_put', {'p_secret': secret, 'p_code': c, 'p_data': s})

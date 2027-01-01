@@ -1,5 +1,9 @@
 # Changelog
 
+## 2027-01-01 (Raid logs update by themselves)
+
+- New raid logs now show up on «Raids» by themselves, once a day in the early morning: the site looks for the latest Warcraft Logs reports of our level 60 characters, including raids someone else logged. A second recording of the same night is still counted once. Streamers' and friends' raid rankings refresh in the same run.
+
 ## 2027-01-01 (Data status: last check)
 
 - Data status now shows when each source was last checked, not only when something new last arrived. News that simply has nothing newer on Wowhead no longer turns red; a check that really fails still does. When new data is older than the check, it's shown underneath.
