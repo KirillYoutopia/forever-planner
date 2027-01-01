@@ -1,5 +1,6 @@
 # Warcraft Logs reports for «Raids» (scripts/wcl.py). Run by hand: Actions → Warcraft Logs → Run workflow, with report
-# codes or links; empty = refresh every stored report. Secrets: WCL_CLIENT_ID, WCL_CLIENT_SECRET, AH_SECRET.
+# codes or links; empty = refresh every stored report. Daily: pg_cron job wcl-daily dispatches it with find + watch
+# (new raid reports of our 60s, then streamers' rankings). Secrets: WCL_CLIENT_ID, WCL_CLIENT_SECRET, AH_SECRET.
 name: Warcraft Logs
 on:
   workflow_dispatch:
@@ -7,8 +8,16 @@ on:
       codes:
         description: 'Report codes or links, separated by spaces (empty = refresh the stored ones)'
         required: false
+      find:
+        description: 'Look for new raid reports of our level 60s (last 7 days) instead of refreshing the stored ones'
+        type: boolean
+        default: false
       watch:
         description: 'Also refresh streamers and friends (raid rankings per character)'
+        type: boolean
+        default: false
+      dry:
+        description: 'Only print what would be loaded, write nothing'
         type: boolean
         default: false
 permissions:
@@ -19,19 +28,22 @@ concurrency:
 jobs:
   load:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-      - run: python3 scripts/wcl.py $CODES
-        if: ${{ !inputs.watch || inputs.codes != '' }}
+      - run: python3 scripts/wcl.py ${FIND:+--find} ${DRY:+--out /tmp/wcl.json} $CODES
+        if: ${{ !inputs.watch || inputs.find || inputs.codes != '' }}
         env:
           CODES: ${{ inputs.codes }}
+          FIND: ${{ inputs.find && '1' || '' }}
+          DRY: ${{ inputs.dry && '1' || '' }}
           WCL_CLIENT_ID: ${{ secrets.WCL_CLIENT_ID }}
           WCL_CLIENT_SECRET: ${{ secrets.WCL_CLIENT_SECRET }}
           AH_SECRET: ${{ secrets.AH_SECRET }}
-      - run: python3 scripts/wcl.py --watch
-        if: ${{ inputs.watch }}
+      - run: python3 scripts/wcl.py --watch ${DRY:+--out /tmp/wcl-watch.json}
+        if: ${{ inputs.watch && !cancelled() }}
         env:
+          DRY: ${{ inputs.dry && '1' || '' }}
           WCL_CLIENT_ID: ${{ secrets.WCL_CLIENT_ID }}
           WCL_CLIENT_SECRET: ${{ secrets.WCL_CLIENT_SECRET }}
           AH_SECRET: ${{ secrets.AH_SECRET }}
