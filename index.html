@@ -3903,7 +3903,11 @@ let gdung = null, gach = null, gzones = {}; // gzones/{slug}: quest progress per
 const DG_ALIAS = { "Ragefire Chasm or Hall of Thanes": "rfc", "Scarlet Monastery: Graveyard": "smgy", "Scarlet Monastery: Library": "smlib", "Scarlet Monastery: Armory": "smarm",
   "Scarlet Monastery: Cathedral": "smcath", "Scarlet Monastery": "smcath", "The Temple of Atal'Hakkar": "st", "Lower Blackrock Spire": "lbrs", "Upper Blackrock Spire": "ubrs",
   "Maraudon": "mara_wg", "Stratholme: Live": "strat", "Stratholme: Dead": "strat", "Dire Maul: East": "dmaul", "Dire Maul: North": "dmaul", "Dire Maul: West": "dmaul", "The Shaper's Terrace": "shapers" };
-const BOSS_DG = { "Deadmines": "The Deadmines", "Scarlet Monastery": "Scarlet Monastery: Cathedral", "Ragefire Chasm": "Ragefire Chasm or Hall of Thanes", "Hall of Thanes": "Ragefire Chasm or Hall of Thanes" };
+// Boss counters name the place differently from the Spelunker list; each goes to the card of the wing whose end boss it is
+// (King Gordok ends Dire Maul: North, Baron Rivendare Stratholme: Dead). Raid counters (Onyxia's Lair) are not dungeons.
+const BOSS_DG = { "Deadmines": "The Deadmines", "Scarlet Monastery": "Scarlet Monastery: Cathedral", "Ragefire Chasm": "Ragefire Chasm or Hall of Thanes", "Hall of Thanes": "Ragefire Chasm or Hall of Thanes",
+  "Shaper's Terrace": "The Shaper's Terrace", "Sunken Temple": "The Temple of Atal'Hakkar", "Dire Maul": "Dire Maul: North", "Stratholme": "Stratholme: Dead" };
+const dgOfBoss = place => RAIDS.some(r => r.name.toLowerCase() === place.toLowerCase()) ? null : BOSS_DG[place] || place;
 function dgInfo(name) {
   const norm = t => t.toLowerCase().replace(/^the /, "");
   return DUNGEONS.find(d => d.id === DG_ALIAS[name]) || DUNGEONS.find(d => norm(d.name) === norm(name)) || DUNGEONS.find(d => norm(d.name).startsWith(norm(name))) || null;
@@ -3936,7 +3940,8 @@ function dgData() {
   for (const a of accts) for (const [n, amount, done] of a.dg) if (n) { const c = card(n); if (+amount > 0 || done) c.acct.push([a.label, Math.max(1, +amount || 0), a.chars[0]]); }
   for (const s of chars) for (const [cat, name, qty] of gchars[s].ast) {
     const m = /Boss Kills$/.test(cat) && /^(.*?)\s+kills\s+\((.+)\)$/i.exec(name);
-    if (m && +qty > 0) { const c = card(hasList ? BOSS_DG[m[2]] || m[2] : m[2]); (c.bosses[m[1]] ||= {})[s] = +qty; c.stats.add(name); }
+    const dn = m && +qty > 0 && dgOfBoss(m[2]);
+    if (dn) { const c = card(hasList ? dn : m[2]); (c.bosses[m[1]] ||= {})[s] = +qty; c.stats.add(name); }
   }
   if (!hasList) names.sort((a, b) => (dgInfo(a) ? DUNGEONS.indexOf(dgInfo(a)) : 999) - (dgInfo(b) ? DUNGEONS.indexOf(dgInfo(b)) : 999) || a.localeCompare(b));
   const list = names.map(name => {
@@ -5212,7 +5217,8 @@ function cmpRuns(c) {
   const r = {};
   for (const [cat, name, qty] of Array.isArray(c?.ast) ? c.ast : []) {
     const m = /Boss Kills$/.test(cat) && /^(.*?)\s+kills\s+\((.+)\)$/i.exec(name);
-    if (m && +qty > 0) { const dn = BOSS_DG[m[2]] || m[2]; r[dn] = Math.max(r[dn] || 0, +qty); }
+    const dn = m && +qty > 0 && dgOfBoss(m[2]);
+    if (dn) r[dn] = Math.max(r[dn] || 0, +qty);
   }
   return r;
 }

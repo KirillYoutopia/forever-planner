@@ -1,5 +1,10 @@
 # Changelog
 
+## 2027-01-01 (Dungeons: no more doubles)
+
+- «Dungeons» no longer lists Onyxia's Lair: it's a raid and lives on «Raids».
+- Shaper's Terrace, Sunken Temple, Dire Maul and Stratholme no longer have a second card. The per-character end-boss kills now show on the right card: Shaper's Terrace, Sunken Temple, Dire Maul: North (King Gordok) and Stratholme: Dead (Baron Rivendare).
+
 ## 2027-01-01 (Raid pages: guild only)
 
 - A raid's page (Raids → pick a raid) now shows only our guild: no more PUGs behind «Show PUGs» in the players and kill tables, and deaths and «What kills us» count only guild members. PUGs are still there on each raid night's own page («Raid detail →»).
