@@ -51,7 +51,7 @@
 - **Plan agreed with the user:** (1) data: deaths, consumables, interrupts, ilvl per pull: done; (2) raid page: done;
   (3) individual raid progress (card tab «Raids»: parses per boss, DPS trend, ilvl, deaths, consumables): next;
   then Hall of Fame entries from logs (the user liked the old Hall of Fame in old.html as the base: ask what exactly),
-  and fun bets on boss kills. No auto-discovery of reports for now: the user (WCL name `youtopia`) asks to load logs by hand.
+  and fun bets on boss kills. Since 2027-01-01 new reports are found daily (`wcl.py --find`, pg_cron `wcl-daily`); logs can still be loaded by hand.
 - **Done (branch `raids-page`):** `wcl.py` `details()` / `add_details()` (+ selftest), `wlogs` lazy in store.js, `renderRaidTiles()`,
   `renderRaid()`, `logCard()`. Fixed `plural()` calls with 2 forms ("undefined" on the live site).
 - **Checked:** headless Chrome via a small CDP script (playwright-cli is not installed): #raid/barrow at 375 and 1280 px,
