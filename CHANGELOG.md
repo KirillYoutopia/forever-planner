@@ -1,5 +1,9 @@
 # Changelog
 
+## 2027-01-01 (Raid pages: guild only)
+
+- A raid's page (Raids → pick a raid) now shows only our guild: no more PUGs behind «Show PUGs» in the players and kill tables, and deaths and «What kills us» count only guild members. PUGs are still there on each raid night's own page («Raid detail →»).
+
 ## 2027-01-01 (fix)
 
 - Fixed: the bar charts in «Guild roster» on the home page (classes, races, levels, gender, roles) showed only numbers, with flat grey lines instead of bars. The bars and class colours are back.
