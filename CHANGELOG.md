@@ -1,5 +1,9 @@
 # Changelog
 
+## 2027-01-01 (fix)
+
+- Fixed: the bar charts in «Guild roster» on the home page (classes, races, levels, gender, roles) showed only numbers, with flat grey lines instead of bars. The bars and class colours are back.
+
 ## 2026-12-20 (New home page: three trial layouts)
 
 - Three trial versions of a new home page in a WoW style, to pick from: «Party frames» (the five of us as game unit frames, twinks underneath), «Guild Chronicle» (a guild newspaper with a top story) and «Right now» (shows first what matters at the moment: who's around, today, the raid week, Hardcore). Links at the top of each switch between them; the current site is unchanged.

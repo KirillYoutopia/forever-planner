@@ -1284,10 +1284,10 @@ select, .add input, .rtools input, .rf select, .rf input { border-radius: var(--
 .hbar { display: grid; grid-template-columns: 96px 1fr 44px; gap: 8px; align-items: center; font-size: 13px; margin: 4px 0; }
 .hbar i { display: block; height: 10px; border-radius: 5px; background: var(--c, var(--bar)); width: var(--w); min-width: 2px; box-shadow: inset 0 0 0 1px var(--line); } /* the outline keeps white (Priest) visible on light */
 .hbar b { text-align: right; font-variant-numeric: tabular-nums; }
-.vbars { display: flex; align-items: flex-end; gap: 6px; height: 120px; }
-.vbars div { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; font-size: 11px; color: var(--muted); gap: 4px; }
-.vbars i { width: 100%; background: var(--bar); border-radius: 4px 4px 0 0; height: var(--h); min-height: 2px; }
-.vbars b { color: var(--fg); font-size: 12px; }
+.ovbars { display: flex; align-items: flex-end; gap: 6px; height: 120px; } /* own class: .vbars belongs to the Guild roster charts on «Главная» */
+.ovbars div { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; font-size: 11px; color: var(--muted); gap: 4px; }
+.ovbars i { width: 100%; background: var(--bar); border-radius: 4px 4px 0 0; height: var(--h); min-height: 2px; }
+.ovbars b { color: var(--fg); font-size: 12px; }
 .ovlog { list-style: none; margin: 0; padding: 0; font-size: 13px; } .ovlog li { display: flex; gap: 8px; padding: 3px 0; align-items: center; }
 .ovlog .in b { color: var(--healer); } .ovlog .out b { color: var(--horde); } .ovlog span { color: var(--muted); min-width: 46px; }
 .journey { display: flex; gap: 10px; overflow-x: auto; padding: 10px 2px 12px; align-items: flex-start; }
@@ -4099,7 +4099,7 @@ function renderOverviewPage() {
   el.innerHTML = tiles + tabs + `<div class="ovgrid">
     <div class="ovc"><h3>Classes <label><input type="checkbox" data-act="ovmax"${ovMax ? " checked" : ""}> Level 60 only</label></h3>${bars(cls.map(([k, v]) => [k, v, CLS[k]?.color]), top(cls))}</div>
     <div class="ovc"><h3>Races</h3>${bars(race, top(race))}</div>
-    <div class="ovc"><h3>Level brackets</h3><div class="vbars">${br.map(([k, v]) => `<div><b>${v}</b><i style="--h:${Math.round(v / bm * 100)}%"></i>${k}</div>`).join("")}</div></div>
+    <div class="ovc"><h3>Level brackets</h3><div class="ovbars">${br.map(([k, v]) => `<div><b>${v}</b><i style="--h:${Math.round(v / bm * 100)}%"></i>${k}</div>`).join("")}</div></div>
     <div class="ovc"><h3>Gender <span class="cap">level 10+</span></h3>${bars([["Male", gen.MALE], ["Female", gen.FEMALE]], Math.max(gen.MALE, gen.FEMALE))}</div>
     <div class="ovc"><h3>Guild size</h3>${size}</div>
     <div class="ovc"><h3>Recent changes</h3>${log ? `<ul class="ovlog">${log}</ul>` : `<p class="empty">No one has joined or left yet.</p>`}<p class="gnote"><a href="#guild">All changes →</a></p></div>
@@ -4149,7 +4149,7 @@ function ovGear(g, max) {
   const lo = Math.floor(Math.min(...gs) / st) * st, hi = Math.floor(Math.max(...gs) / st) * st, bk = [];
   for (let b = lo; b <= hi; b += st) bk.push([`${b}`, gs.filter(v => v >= b && v < b + st).length]);
   const bm = Math.max(1, ...bk.map(x => x[1]));
-  return tiles + `<h3 class="sub">GearScore</h3><div class="vbars">${bk.map(([k, v]) => `<div><b>${v}</b><i style="--h:${Math.round(v / bm * 100)}%"></i>${k}+</div>`).join("")}</div>
+  return tiles + `<h3 class="sub">GearScore</h3><div class="ovbars">${bk.map(([k, v]) => `<div><b>${v}</b><i style="--h:${Math.round(v / bm * 100)}%"></i>${k}+</div>`).join("")}</div>
     <h3 class="sub">Readiness</h3><div class="scroll"><table class="ptab rdtab"><thead><tr><th class="l">Character</th><th>Item level</th><th>GearScore</th><th>Enchanted</th><th class="l">Missing enchants</th></tr></thead><tbody>${
     rows.map(r => `<tr><td class="l">${gChip(r.s)}</td><td class="hk">${r.il || "—"}</td><td class="hk">${r.gs || "—"}</td><td class="hk">${r.e ? `${r.e.n} / ${r.e.of}` : "—"}</td><td class="l cm">${r.miss.length ? esc(r.miss.join(", ")) : r.e ? `<span class="ok">none</span>` : ""}</td></tr>`).join("")}</tbody></table></div>
     <p class="gnote">Level 60 characters with a Blizzard profile. Enchantable: back, chest, wrists, hands, feet, weapon and a one-hand or shield off hand.</p>`;
