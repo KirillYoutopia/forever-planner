@@ -4,7 +4,7 @@ You're working on the guild site of a small WoW Forever group (Kute Expats, EU, 
 
 ## Stack and files
 - `index.html`: the entire app. Vanilla JS and CSS in one file. No framework, no build step.
-- `v4.html`: the V4 redesign in progress (started 2027-01-02 as a copy of `index.html`; plan in the doc «Карта сайта V4»). Menu: Home, Guild, Characters, PvE, Professions, Auction, PvP, then Tavern / What's new / Admin after login. `index.html` stays unchanged until V4 is finished and replaces it.
+- `v4.html`: the V4 redesign in progress (started 2027-01-02 as a copy of `index.html`; plan in the doc «Карта сайта V4»). Menu: Home, Guild, Characters, PvE, Professions, Auction, PvP, then Tavern / What's new / Admin after login. `index.html` stays unchanged until V4 is finished and replaces it. Test pages «Raids 2» (`#raids2`, `#raid2/<raid>/<tab>`) and «Raid lab» (`#raidlab`) live in `v4/raids2.js` + `v4/raids2.css` (read-only, uses the page's globals).
 - `old.html`: the previous version of the site, kept unchanged. `v2.html` only redirects old links to `index.html` (keeping the `#...` part).
 - `supabase/functions/modelviewer`: Edge Function that proxies Wowhead's 3D model viewer files for the character card.
 - `supabase/functions/widget`: Edge Function (JWT verification off, read-only) that returns a small JSON summary for Kirill's iPhone widget (Claude app): this lockout's raid progress from `wlogs` and the core players' mains. Its `RESET_0`/`RAIDS` copy the page's; keep them in step.

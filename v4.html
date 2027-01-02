@@ -7,6 +7,7 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230b1017'/%3E%3Cpath d='M16 5l3 8h8l-6.5 5 2.5 8-7-5-7 5 2.5-8L5 13h8z' fill='%23e0ab4a'/%3E%3C/svg%3E">
 <style>html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style>
 <script>try { const t = localStorage.getItem("wf-theme"); if (t === "dark" || t === "light" || t === "v3") document.documentElement.dataset.theme = t; } catch {} // before CSS paints: no flash of the other theme</script>
+<link rel="stylesheet" href="v4/raids2.css">
 <style>
 /* Layout: one column of panels. Apple-style pass (2026-11-20): system font, soft large-radius surfaces, gold only for the current choice. */
 :root {
@@ -1615,7 +1616,7 @@ select, .add input, .rtools input, .rf select, .rf input { border-radius: var(--
   <nav class="vtabs" data-view="home activity news" aria-label="Home pages"><button type="button" data-act="nav" data-nav="home">Now</button><button type="button" data-act="nav" data-nav="activity">Activity</button><button type="button" data-act="nav" data-nav="news">News</button></nav>
   <nav class="vtabs" data-view="overview guild raidprep fame stats calendar" aria-label="Guild pages"><button type="button" data-act="nav" data-nav="overview">Overview</button><button type="button" data-act="nav" data-nav="guild">By day</button><button type="button" data-act="nav" data-nav="fame">Hall of Fame</button><button type="button" data-act="nav" data-nav="stats">Records</button><button type="button" data-act="nav" data-nav="calendar">Calendar</button><button type="button" data-act="nav" data-nav="raidprep">Raid preparation</button></nav>
   <nav class="vtabs" data-view="char streamers" aria-label="Character pages"><button type="button" data-act="nav" data-nav="char">Guild</button><button type="button" data-act="nav" data-nav="streamers">Friends and streamers</button></nav>
-  <nav class="vtabs" data-view="raids dungeons" aria-label="PvE pages"><button type="button" data-act="nav" data-nav="raids">Raids</button><button type="button" data-act="nav" data-nav="dungeons">Dungeons</button></nav>
+  <nav class="vtabs" data-view="raids raids2 raidlab dungeons" aria-label="PvE pages"><button type="button" data-act="nav" data-nav="raids">Raids</button><button type="button" data-act="nav" data-nav="raids2">Raids 2 <small class="r2-beta">test</small></button><button type="button" data-act="nav" data-nav="raidlab">Raid lab <small class="r2-beta">test</small></button><button type="button" data-act="nav" data-nav="dungeons">Dungeons</button></nav>
   <nav class="vtabs" data-view="tavern bets" aria-label="Tavern pages"><button type="button" data-act="nav" data-nav="tavern">Duels and wallet</button><button type="button" data-act="nav" data-nav="bets">Bets</button></nav>
   <nav class="vtabs" data-view="admin soon plan" aria-label="Admin pages"><button type="button" data-act="nav" data-nav="admin">Admin</button><button type="button" data-act="nav" data-nav="soon">Coming up</button><button type="button" class="old" data-act="nav" data-nav="plan">Old planning</button></nav>
   <div id="note"></div>
@@ -1901,6 +1902,9 @@ select, .add input, .rtools input, .rf select, .rf input { border-radius: var(--
 
   <section class="panel dgpage" id="dg-box" data-view="dungeon" aria-labelledby="dg-title" hidden></section>
   <section class="panel dgpage" id="raid-box" data-view="raid" aria-labelledby="raid-title" hidden></section>
+  <div id="r2-box" class="r2" data-view="raids2" hidden></div>
+  <div id="r2-raid" class="r2" data-view="raid2" hidden></div>
+  <div id="r2-lab" class="r2" data-view="raidlab" hidden></div>
   <section class="panel dgpage" id="run-box" data-view="run" aria-labelledby="run-title" hidden></section>
 
   <section class="panel" aria-labelledby="h-raids" data-view="raids" hidden>
@@ -2195,7 +2199,7 @@ function render() {
   if (editing()) { dirty = true; return; }
   dirty = false;
   // one broken section (bad data) must not blank every section after it
-  for (const f of [renderNote, renderSize, renderComp, renderPoll, renderGrid, renderChars, renderCal, renderSheet, renderCharts, renderProfs, renderSoon, renderGuild, renderPvp, renderDgs, renderDg, renderCmp, renderStreamers, renderStats, renderRecipes, renderAh, renderRaidReady, renderAttune, renderRaidTiles, renderRaidCds, renderOverviewPage, renderRaid, renderRun, renderRaidHall, renderChanges, renderHome, renderActivity, renderGEff, renderPvpV4, renderVisits, renderYday, renderOrderBadge, notifyCheck, renderMe, renderOnline, renderDr, renderWallet, renderBets, renderFame, syncFame, renderAdmin])
+  for (const f of [renderNote, renderSize, renderComp, renderPoll, renderGrid, renderChars, renderCal, renderSheet, renderCharts, renderProfs, renderSoon, renderGuild, renderPvp, renderDgs, renderDg, renderCmp, renderStreamers, renderStats, renderRecipes, renderAh, renderRaidReady, renderAttune, renderRaidTiles, renderRaidCds, renderOverviewPage, renderRaid, renderRun, renderRaidHall, renderChanges, renderHome, renderActivity, renderR2, renderGEff, renderPvpV4, renderVisits, renderYday, renderOrderBadge, notifyCheck, renderMe, renderOnline, renderDr, renderWallet, renderBets, renderFame, syncFame, renderAdmin])
     try { f(); } catch (e) { console.error(f.name, e); }
   $("#new-name").disabled = $("#add-btn").disabled = readOnly || offline || !auth?.admin;
   renderAuth();
@@ -6508,10 +6512,10 @@ function wantLazy() { // big collections, fetched when a page that uses them ope
   if (["recipes", "char", "cmp", "ah"].includes(view)) dbRef?.want?.("gcat");
   if (view === "char" || view === "cmp") dbRef?.want?.("gtalents");
   if (["char", "cmp", "streamers"].includes(view)) dbRef?.want?.("wchars");
-  if (["home", "raids", "raid", "run", "fame", "changes", "char", "overview"].includes(view)) dbRef?.want?.("wlogs");
+  if (["home", "raids", "raid", "run", "fame", "changes", "char", "overview", "raids2", "raid2", "raidlab"].includes(view)) dbRef?.want?.("wlogs");
 }
 // pages without their own menu item, by the item that holds them (merged pages are tabs: .vtabs)
-const NAV_TOP = { news: "home", activity: "home", guild: "overview", raidprep: "overview", fame: "overview", stats: "overview", calendar: "overview", streamers: "char", cmp: "char", raid: "raids", run: "raids", dungeons: "raids", dungeon: "raids", bets: "tavern", soon: "admin", plan: "admin" };
+const NAV_TOP = { news: "home", activity: "home", guild: "overview", raidprep: "overview", fame: "overview", stats: "overview", calendar: "overview", streamers: "char", cmp: "char", raid: "raids", run: "raids", raids2: "raids", raid2: "raids", raidlab: "raids", dungeons: "raids", dungeon: "raids", bets: "tavern", soon: "admin", plan: "admin" };
 function applyView() {
   wantLazy(); trackView();
   document.querySelectorAll("[data-view]").forEach(el => { el.hidden = !el.dataset.view.split(" ").includes(view); });
@@ -6553,12 +6557,13 @@ function setTheme(t) {
   document.querySelectorAll("[data-act=themecycle]").forEach(b => { b.setAttribute("aria-label", lbl); b.title = lbl; b.innerHTML = THEME_ICON[t || "auto"]; });
 }
 setTheme(document.documentElement.dataset.theme || "");
-const VIEWS = ["home", "char", "streamers", "ah", "news", "activity", "calendar", "soon", "guild", "recipes", "pvp", "dungeons", "raids", "raidprep", "raid", "run", "stats", "overview", "tavern", "bets", "fame", "plan", "admin", "changes"];
+const VIEWS = ["home", "char", "streamers", "ah", "news", "activity", "raids2", "raidlab", "calendar", "soon", "guild", "recipes", "pvp", "dungeons", "raids", "raidprep", "raid", "run", "stats", "overview", "tavern", "bets", "fame", "plan", "admin", "changes"];
 function readHash() { // #view, or #char/<slug> for a character card
-  const h = location.hash.slice(1), c = /^char\/(.+)$/.exec(h), dg = /^dg\/(.+)$/.exec(h), cm = /^cmp\/([^/]+)\/([^/]+)$/.exec(h), ah = /^ah\/(\d{1,9})$/.exec(h), rd = /^raid\/([a-z]+)$/.exec(h), rn = /^run\/([A-Za-z0-9]{8,32})$/.exec(h);
+  const h = location.hash.slice(1), c = /^char\/(.+)$/.exec(h), dg = /^dg\/(.+)$/.exec(h), cm = /^cmp\/([^/]+)\/([^/]+)$/.exec(h), ah = /^ah\/(\d{1,9})$/.exec(h), rd = /^raid\/([a-z]+)$/.exec(h), rd2 = /^raid2\/([a-z]+)(?:\/([a-z]+))?$/.exec(h), rn = /^run\/([A-Za-z0-9]{8,32})$/.exec(h);
   if (ah) { view = "ah"; ahSel = +ah[1]; }
   else if (c) { view = "char"; try { gOpen = decodeURIComponent(c[1]); } catch { gOpen = ""; } }
   else if (rd) { view = "raid"; raidOpen = rd[1]; }
+  else if (rd2) { view = "raid2"; window.R2?.open(rd2[1], rd2[2]); }
   else if (rn) { view = "run"; runOpen = rn[1]; }
   else if (dg) { view = "dungeon"; try { dgOpen = decodeURIComponent(dg[1]); } catch { dgOpen = ""; } }
   else if (cm) { view = "cmp"; try { cmpA = decodeURIComponent(cm[1]); cmpB = decodeURIComponent(cm[2]); } catch { cmpA = cmpB = ""; } }
@@ -6808,6 +6813,8 @@ function renderActivity() {
 $("#act-who").addEventListener("change", e => { actF.who = e.target.value; actF.n = 150; renderActivity(); });
 $("#act-big").addEventListener("change", e => { actF.big = e.target.checked; actF.n = 150; renderActivity(); });
 
+function renderR2() { window.R2?.render(); } // Raids 2 and Raid lab (test pages, v4/raids2.js)
+
 /* Sidebar: every section's pages one click away (the current section lists them under it; others on hover) */
 function buildSubNav() {
   const side = $("#side"), fly = document.createElement("div");
@@ -6900,5 +6907,6 @@ readHash(); applyView(); setLaunchNote(); tick(); setInterval(tick, 1000);
 window.addEventListener("hashchange", () => { readHash(); applyView(); });
 boot();
 </script>
+<script src="v4/raids2.js"></script>
 
 </body></html>
