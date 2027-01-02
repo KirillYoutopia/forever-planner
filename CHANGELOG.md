@@ -1,5 +1,9 @@
 # Changelog
 
+## 2027-01-02 (Raid reset confirmed)
+
+- The weekly raid reset, Wednesday 05:00 CET, is now confirmed in game, so «Raids» no longer calls it an assumption.
+
 ## 2027-01-01 (Raid logs update by themselves)
 
 - New raid logs now show up on «Raids» by themselves, once a day in the early morning: the site looks for the latest Warcraft Logs reports of our level 60 characters, including raids someone else logged. A second recording of the same night is still counted once. Streamers' and friends' raid rankings refresh in the same run.

@@ -1,5 +1,10 @@
 # Phase handoff
 
+## 2027-01-02: docs catch-up (branch `claude/project-thread-ad8g2c`)
+- Raid reset: Wednesday 05:00 CET (`RESET_0`) was confirmed in game by the owner on 2027-01-01. The page and v4.html no longer say "assumed"; the widget Edge Function only had its comment changed (not redeployed, code identical).
+- Warcraft Logs on GitHub works: secrets `WCL_CLIENT_ID` / `WCL_CLIENT_SECRET` added 2027-01-01, manual dispatches ran, and the first daily run of pg_cron `wcl-daily` (04:40 UTC, 2 Jan) succeeded. Logs no longer need to be loaded from the owner's PC, though that still works.
+- Still open: bets on boss kills (postponed by the owner, lowest priority); v3.html not checked on live data.
+
 ## 2026-12-20: homepage V3 trial layouts + Activity feed (branch `claude/project-thread-bdtdy9`)
 - Three read-only trial pages beside v3.html: `v3-frames.html` (party unit frames), `v3-news.html` (guild newspaper), `v3-now.html` (context-aware blocks sorted by a score). Shared code `v3/core.js` (data, `feed()`, `feedWidget()`, `unitFrame()`, `effortSection()` = PvE / gauge / PvP), theme `v3/wow.css`, heading font Cinzel self-hosted in `v3/fonts/` (OFL; owner allowed one web font for V3 only). index.html untouched.
 - Feed is built in the page from existing data only: glevels diffs (levels, milestones 10…60, profession 75/150/225/300, HK milestones, first dungeon clear from `bk`, joins/leaves), `gchars.ach` (merged per player within 15 min, since achievements are account-wide), fame `w*` rows and `wlogs` raid nights. Characters 10+ only, 30 days.
@@ -11,11 +16,11 @@
 ## 2026-12-20: catch-up review, Guild roster panel fix (branch `claude/project-thread-vvhj79`)
 - Bug since PR #67: the Overview page added a second `function renderOverview()` that replaced the Guild page's `renderOverview(g)` (JS keeps the last declaration), so «Главная → Guild roster» (classes/races/levels bars, filters, guild size, roster changes) stayed empty. The page one is now `renderOverviewPage()`; its heading id is `h-ovp` (was a duplicate `h-ov`). Checked with Playwright at 375 px with a stubbed roster: before empty, after drawn, #overview unchanged, no console errors.
 - CLAUDE.md brought up to date: menu (14 items, Raids tab bar), raid pages, wlogs / wranks, raid fame, Overview, CHANGELOG rule (the two PROPOSED entries are marked applied).
-- Still open: Warcraft Logs workflow never ran on GitHub (data loaded locally; check the WCL_CLIENT_ID / WCL_CLIENT_SECRET secrets); `RESET_0` unconfirmed in game; bets on boss kills not started; v3.html not checked on live data; stale remote branches (alerts-trim, claude/project-thread-7066gc, -exfztm, homepage-v3-prototype-43g2sg, inspiring-hopper-3090pm) hold nothing that isn't in main.
+- Still open (as of 2026-12-20; the WCL and `RESET_0` items are done, see 2027-01-02): Warcraft Logs workflow never ran on GitHub; `RESET_0` unconfirmed in game; bets on boss kills not started; v3.html not checked on live data; stale remote branches (alerts-trim, claude/project-thread-7066gc, -exfztm, homepage-v3-prototype-43g2sg, inspiring-hopper-3090pm) hold nothing that isn't in main.
 
 ## 2026-12-16: streamers on Warcraft Logs, PUGs folded (branch `wcl-watch`, built on `watch-3d` / PR #65)
 - WCL key opted into the new rate limits (owner, 2026-12-16): the Forever API (forever.warcraftlogs.com) now answers; limits 1000 request points and 250 "database" points an hour. Character lookups use server slug `pvp` and the full "Name Surname".
-- `scripts/wcl.py --watch`: per wchars character, zoneRankings for zones 3001/3002/3003 (DPS; also HPS for classes that can heal), latest 10 reports → `wcl_char_put` → docs `wranks/{wchars id}`. ~4 database points per zoneRankings, so one run covers ~12 characters; it stops cleanly at the limit and the next run starts with the oldest. Workflow: Actions → Warcraft Logs → `watch` checkbox (GitHub secrets WCL_CLIENT_ID / WCL_CLIENT_SECRET still to be added).
+- `scripts/wcl.py --watch`: per wchars character, zoneRankings for zones 3001/3002/3003 (DPS; also HPS for classes that can heal), latest 10 reports → `wcl_char_put` → docs `wranks/{wchars id}`. ~4 database points per zoneRankings, so one run covers ~12 characters; it stops cleanly at the limit and the next run starts with the oldest. Workflow: Actions → Warcraft Logs → `watch` checkbox (GitHub secrets WCL_CLIENT_ID / WCL_CLIENT_SECRET added 2027-01-01).
 - Page: `wRaidLine()` on streamer cards, `cardRaidsW()` card tab. Raid page: `rdPugs` / `wlGuild()` / `pugBtn()` fold PUGs (not in the roster) in the player table and the kill tables.
 - Verified: selftest; a real dry run of 10 characters (then the database points ran out); headless Chrome 375px with fake wranks and the stored logs, no console errors. Not verified: the live write (needs the SQL and AH_SECRET).
 - Duplicate logs (two members logging one night): wcl.py skips a new report whose zone and times overlap a stored one (`dup_of`); the page keeps the one with more pulls (`wlDedupe`, in the wlogs listener). `kaJ9KVFfrmdn4pyc` is such a duplicate of nBrNtW3JgPHZ1yVG (49 s apart) and is deliberately not loaded.
@@ -23,7 +28,7 @@
 ## 2026-12-16: raid fame and the card «Raids» tab (branch `raid-fame`)
 - `raidFame(add)` (called from `fameCands()`): ids `wfk_<encounter>` first kill, `wfl_<encounter>` flawless (pull with empty `dead`), `wkill1_<pid>`, `wpar50_<pid>` / `wpar75_<pid>` (WCL colour boundaries; the owner said 90+ is unrealistic), `wclear_<raidId>`. Only characters owned by a player (`logOwner()`: p.char / alts), so PUGs never get entries. `raidCatalog()` feeds "Can be earned". Written once by `syncFame()` like the other auto entries.
 - Card tab «Raids» (`cardRaids()`, guild characters only, not watched ones): matched by character name in `wlogs`.
-- «Raids» tabs: `raids` (Progress: reset countdown, `renderRaidCds()` lockouts) and `raidprep` (Preparation: `renderAttune()` + `renderRaidReady()`). Reset assumed Wednesday 05:00 CET (`RESET_0`, `lockoutOf`, `nextReset`); first lockout runs from `RAIDS_AT`. Not confirmed for Forever: check in game and fix `RESET_0` if wrong.
+- «Raids» tabs: `raids` (Progress: reset countdown, `renderRaidCds()` lockouts) and `raidprep` (Preparation: `renderAttune()` + `renderRaidReady()`). Reset Wednesday 05:00 CET (`RESET_0`, `lockoutOf`, `nextReset`), confirmed in game by the owner 2027-01-01; first lockout runs from `RAIDS_AT`.
 - Onyxia attunement: new read-only RPC `quests_done(p_ids int[])` (supabase.sql, end) returns `{slug: [completed ids]}` for guild members from `bnet_char_quests`. Horde chain only (`ONY_CHAIN`, 4903 … 6602). Query body tested live read-only; the function itself must be created by running the SQL (until then the block says "Not available yet").
 - Verified: headless Chrome at 375 and 1280 px with the two Barrow Deeps logs injected, no console errors; fame candidates and card numbers checked by hand. Not verified: the actual `fame` writes (need a logged-in session on the live site).
 
@@ -71,8 +76,7 @@
 - **WCL API:** `forever.warcraftlogs.com/api/v2/client` answers 401 (key must be opted into the new rate limits on the WCL profile);
   `www.` serves the Forever reports and rankings. Healers need `rankings(playerMetric: hps)`; default metric is DPS for everyone.
 - **Not verified:** the page in a browser (playwright-cli is not installed on this machine); `renderLogs()` was run in Node on the
-  real data and the page script passes `node --check`. GitHub secrets `WCL_CLIENT_ID` / `WCL_CLIENT_SECRET` not added yet;
-  the workflow can only be dispatched after merge to `main`.
+  real data and the page script passes `node --check`. GitHub secrets `WCL_CLIENT_ID` / `WCL_CLIENT_SECRET` were added 2027-01-01 (see the 2027-01-02 entry).
 - **Not stored:** per-player numbers on wipes (WCL `table(dataType: DamageDone)` per fight could add them).
 
 ## NEXT SESSION — start here (written 2026-11-23)

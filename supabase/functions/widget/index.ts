@@ -1,7 +1,7 @@
 // Small read-only summary for the iPhone widget (Claude app widget "Raid lockout"): this lockout's raid progress
 // and the core group's main characters. Deploy with JWT verification OFF: the widget sends no key or token.
 // It reads only what anon can already read (public.docs) with the project's anon key from the function's environment,
-// and returns a few KB of JSON, cached 5 minutes. Same rules as index.html: weekly reset assumed Wednesday 05:00 CET
+// and returns a few KB of JSON, cached 5 minutes. Same rules as index.html: weekly reset Wednesday 05:00 CET (confirmed in game)
 // (RESET_0 / lockoutOf there), raid list RAIDS, duplicate nights dropped like wlDedupe().
 const RESET_0 = Date.UTC(2026, 11, 16, 4, 0), WEEK = 7 * 864e5, RAIDS_AT = Date.UTC(2026, 11, 9, 23, 0);
 const RAIDS = [
