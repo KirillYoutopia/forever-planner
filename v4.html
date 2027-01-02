@@ -1456,6 +1456,16 @@ select, .add input, .rtools input, .rf select, .rf input { border-radius: var(--
 .gv-eff .w-gv { margin: 6px 0 2px; font-size: 15px; } .gv-eff .w-gs { margin: 0; font-size: 12px; color: var(--muted); }
 @media (prefers-reduced-motion: reduce) { .gv-eff .w-needle { transition: none; } }
 
+/* V4 PvP */
+.prk { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 10px 24px; }
+.prk li { display: flex; gap: 12px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.prk img { border-radius: 6px; flex: none; }
+.prk div { flex: 1; min-width: 0; }
+.prk p { margin: 0 0 6px; }
+.prk .dprog { margin-bottom: 4px; }
+.ptab .down { color: var(--horde); }
+#pvp-bg b.up { color: var(--healer); }
+
 /* V4 Home */
 .hm { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(280px, 1fr); gap: 28px; align-items: start; }
 .hm[hidden] { display: none; }
@@ -1773,6 +1783,16 @@ select, .add input, .rtools input, .rf select, .rf input { border-radius: var(--
     <div class="scroll" id="pvp-table"></div>
   </section>
 
+  <section class="panel" aria-labelledby="h-pvprk" data-view="pvp" hidden>
+    <div class="panel-head"><h2 id="h-pvprk">Honor ranks</h2><span class="cap">Current rank from Blizzard's character data; the date is when our hourly check first saw it</span></div>
+    <div id="pvp-ranks"></div>
+  </section>
+
+  <section class="panel" aria-labelledby="h-pvpbg" data-view="pvp" hidden>
+    <div class="panel-head"><h2 id="h-pvpbg">Battlegrounds</h2><span class="cap">Games played, won and lost per battleground, as the game counts them</span></div>
+    <div id="pvp-bg"></div>
+  </section>
+
   <section class="panel" aria-labelledby="h-pvpday" data-view="pvp" hidden>
     <div class="panel-head"><h2 id="h-pvpday">Kills by day</h2><span class="cap">Honorable kills each character made per day (Central Europe)</span></div>
     <div id="pvp-day"></div>
@@ -2083,7 +2103,7 @@ function render() {
   if (editing()) { dirty = true; return; }
   dirty = false;
   // one broken section (bad data) must not blank every section after it
-  for (const f of [renderNote, renderSize, renderComp, renderPoll, renderGrid, renderChars, renderCal, renderSheet, renderCharts, renderProfs, renderSoon, renderGuild, renderPvp, renderDgs, renderDg, renderCmp, renderStreamers, renderStats, renderRecipes, renderAh, renderRaidReady, renderAttune, renderRaidTiles, renderRaidCds, renderOverviewPage, renderRaid, renderRun, renderRaidHall, renderChanges, renderHome, renderGEff, renderYday, renderOrderBadge, notifyCheck, renderMe, renderOnline, renderDr, renderWallet, renderBets, renderFame, syncFame, renderAdmin])
+  for (const f of [renderNote, renderSize, renderComp, renderPoll, renderGrid, renderChars, renderCal, renderSheet, renderCharts, renderProfs, renderSoon, renderGuild, renderPvp, renderDgs, renderDg, renderCmp, renderStreamers, renderStats, renderRecipes, renderAh, renderRaidReady, renderAttune, renderRaidTiles, renderRaidCds, renderOverviewPage, renderRaid, renderRun, renderRaidHall, renderChanges, renderHome, renderGEff, renderPvpV4, renderYday, renderOrderBadge, notifyCheck, renderMe, renderOnline, renderDr, renderWallet, renderBets, renderFame, syncFame, renderAdmin])
     try { f(); } catch (e) { console.error(f.name, e); }
   $("#new-name").disabled = $("#add-btn").disabled = readOnly || offline || !auth?.admin;
   renderAuth();
@@ -3987,7 +4007,8 @@ function renderPvp() {
   const total = rows.reduce((n, r) => n + r.hk, 0), today = rows.reduce((n, r) => n + (r.today || 0), 0), top = rows[0];
   const best = rows.filter(r => r.today > 0).sort((a, b) => b.today - a.today)[0];
   $("#pvp-tiles").innerHTML = `<div class="gtiles">${[["Guild HK", fmtN(total)], ["Today", days.length > 1 ? fmtN(today) : "—"],
-    ["Most HK", `${esc(g.name(top.s))} · ${fmtN(top.hk)}`], ["Hero of the day", best ? `${esc(g.name(best.s))} · +${fmtN(best.today)}` : "—"]]
+    ["Most HK", `${esc(g.name(top.s))} · ${fmtN(top.hk)}`], ["Hero of the day", best ? `${esc(g.name(best.s))} · +${fmtN(best.today)}` : "—"],
+    ["Best this week", (w => w ? `${esc(g.name(w.s))} · +${fmtN(w.week)}` : "—")(rows.filter(r => r.week > 0).sort((a, b) => b.week - a.week)[0])]]
     .map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join("")}</div>`;
   const n = v => v == null ? `<span class="z">—</span>` : fmtN(v), plus = v => v == null ? `<span class="z">—</span>` : v > 0 ? `<span class="up">+${fmtN(v)}</span>` : `<span class="z">0</span>`;
   $("#pvp-table").innerHTML = `<table class="ptab"><thead><tr><th>Character</th><th>HK</th><th>Today</th><th>7 days</th><th>World</th><th>Battlegrounds</th><th>Battlegrounds, won : lost</th><th>Deaths from players</th><th>Duels, won : lost</th><th>Rank</th></tr></thead><tbody>${
@@ -6473,6 +6494,47 @@ function setLaunchNote() {
 }
 
 
+
+/* ---------- V4 PvP: honor ranks, battleground win rates, best of the week ---------- */
+const RANK_H = { 1: "Scout", 2: "Grunt", 3: "Sergeant", 4: "Senior Sergeant", 5: "First Sergeant", 6: "Stone Guard", 7: "Blood Guard", 8: "Legionnaire",
+  9: "Centurion", 10: "Champion", 11: "Lieutenant General", 12: "General", 13: "Warlord", 14: "High Warlord" }; // Horde honor ranks (as in v3/core.js)
+let pvpV4Drawn = "";
+function renderPvpV4() {
+  const el = $("#pvp-ranks"); if (!el || view !== "pvp") return;
+  const g = guildData(), mem = g.mem, key = [guild?.at, Object.keys(gchars).length, window.V3?.version].join("|");
+  if (key === pvpV4Drawn) return; pvpV4Drawn = key;
+  const chars = Object.keys(gchars).filter(sl => mem[sl] && gchars[sl].pvp && typeof gchars[sl].pvp === "object");
+  if (!chars.length) { el.innerHTML = $("#pvp-bg").innerHTML = `<p class="empty">${got.has("guild") ? "No PvP data yet." : "Loading…"}</p>`; return; }
+  const col = sl => CLS[BCLS[mem[sl]?.cls]]?.color || "var(--fg)";
+  const who = sl => `<button type="button" class="glink rn" style="--c:${col(sl)}" data-act="gchar" data-id="${esc(sl)}">${esc(g.name(sl))}</button>`;
+  // ranks: highest first; the date of the rank-up comes from the activity log (v3/core.js feed, events "rk:<slug>:<rank>")
+  const ups = {}; for (const e of window.V3 ? V3.feed() : []) { const m = /^rk:(.+):(\d+)$/.exec(e.id); if (m && !(m[1] in ups && ups[m[1]].r > +m[2])) ups[m[1]] = { r: +m[2], t: e.t }; }
+  const ranked = chars.filter(sl => +gchars[sl].pvp.rank > 0).sort((a, b) => gchars[b].pvp.rank - gchars[a].pvp.rank || (gchars[b].pvp.hk || 0) - (gchars[a].pvp.hk || 0));
+  const icon = r => ICON(`achievement_pvp_h_${String(r).padStart(2, "0")}`);
+  el.innerHTML = ranked.length ? `<ol class="prk">${ranked.map(sl => { const r = +gchars[sl].pvp.rank, up = ups[sl]?.r === r ? ups[sl].t : 0;
+      return `<li><img src="${icon(r)}" alt="" width="36" height="36" loading="lazy"><div><p>${who(sl)} <b>${esc(RANK_H[r] || "Rank " + r)}</b> <span class="cap">rank ${r} of 14</span></p>
+        <i class="dprog" style="--w:${Math.round(r / 14 * 100)}%"></i><small class="cap">${fmtN(+gchars[sl].pvp.hk || 0)} HK${up ? ` · reached ${new Date(up).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}` : ""}${r < 14 ? ` · next: ${esc(RANK_H[r + 1])}` : ""}</small></div></li>`; }).join("")}</ol>
+      <p class="gnote">Blizzard doesn't send the progress towards the next rank, only the rank itself, so the bar shows the rank out of 14.${chars.length > ranked.length ? ` Not ranked yet: ${chars.length - ranked.length} ${plural(chars.length - ranked.length, "character", "characters", "characters")}.` : ""}</p>`
+    : `<p class="empty">No one has an honor rank yet.</p>`;
+  // battlegrounds: guild totals per map, then each character's win rate per map
+  const maps = {}, per = {};
+  for (const sl of chars) for (const m of Array.isArray(gchars[sl].pvp.maps) ? gchars[sl].pvp.maps : []) {
+    if (!Array.isArray(m) || !m[0]) continue; const [n, pl, w, l] = [String(m[0]), +m[1] || 0, +m[2] || 0, +m[3] || 0];
+    const t = maps[n] ??= { pl: 0, w: 0, l: 0 }; t.pl += pl; t.w += w; t.l += l; (per[sl] ??= {})[n] = { pl, w, l };
+  }
+  const names = Object.keys(maps).sort((a, b) => maps[b].pl - maps[a].pl), rate = x => x.w + x.l ? Math.round(x.w / (x.w + x.l) * 100) : null;
+  const rc = v => v == null ? `<span class="z">—</span>` : `<b class="${v >= 55 ? "up" : v < 45 ? "down" : ""}">${v}%</b>`;
+  const people = Object.keys(per).sort((a, b) => Object.values(per[b]).reduce((n, x) => n + x.pl, 0) - Object.values(per[a]).reduce((n, x) => n + x.pl, 0));
+  const all = Object.values(maps).reduce((a, x) => ({ pl: a.pl + x.pl, w: a.w + x.w, l: a.l + x.l }), { pl: 0, w: 0, l: 0 });
+  $("#pvp-bg").innerHTML = names.length ? `<div class="gtiles">${[["Games", fmtN(all.pl)], ["Won", fmtN(all.w)], ["Lost", fmtN(all.l)], ["Win rate", rate(all) == null ? "—" : rate(all) + "%"]].map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join("")}</div>
+    <div class="scroll"><table class="ptab"><thead><tr><th>Battleground</th><th>Games</th><th>Won : lost</th><th>Win rate</th></tr></thead><tbody>${names.map(n => `<tr><td>${esc(n)}</td><td class="hk">${fmtN(maps[n].pl)}</td><td class="hk">${fmtN(maps[n].w)} : ${fmtN(maps[n].l)}</td><td class="hk">${rc(rate(maps[n]))}</td></tr>`).join("")}</tbody></table></div>
+    <h3 class="sub">Win rate by character</h3><div class="scroll"><table class="ptab"><thead><tr><th>Character</th><th>Games</th>${names.map(n => `<th>${esc(n)}</th>`).join("")}<th>All</th></tr></thead><tbody>${people.map(sl => {
+      const a = Object.values(per[sl]).reduce((t, x) => ({ pl: t.pl + x.pl, w: t.w + x.w, l: t.l + x.l }), { pl: 0, w: 0, l: 0 });
+      return `<tr><td>${who(sl)}</td><td class="hk">${fmtN(a.pl)}</td>${names.map(n => `<td class="hk" title="${per[sl][n] ? `${per[sl][n].w} won, ${per[sl][n].l} lost` : "not played"}">${rc(per[sl][n] ? rate(per[sl][n]) : null)}</td>`).join("")}<td class="hk">${rc(rate(a))}</td></tr>`; }).join("")}</tbody></table></div>
+    <p class="gnote">Win rate = won ÷ (won + lost); games that ended any other way count as played only. Green from 55%, red below 45%.</p>`
+    : `<p class="empty">No battleground games yet.</p>`;
+}
+
 /* ---------- V4 Home: activity, raids this lockout, who's around, news ---------- */
 // The activity events come from v3/core.js (window.V3.feed(): daily snapshots, achievements, raid logs, the server's event log).
 let hmDrawn = "";
@@ -6522,7 +6584,7 @@ function renderHome() {
   $("#hm-news").innerHTML = items.length ? `<ol class="hm-news">${items.map(([t, link, ts, kind]) => `<li${kind === "blue" ? ` class="blue"` : ""}><a href="${esc(link)}" target="_blank" rel="noopener noreferrer">${esc(t)}</a><small>${kind === "blue" ? "Blue post" : "Wowhead"}${ts ? " · " + esc(V3.ago(+ts)) : ""}</small></li>`).join("")}</ol>`
     : `<p class="empty">${got.has("news") ? "No news yet." : "Loading…"}</p>`;
 }
-window.V3?.on(() => { if (view === "home" || view === "overview") renderLater(); });
+window.V3?.on(() => { if (["home", "overview", "pvp"].includes(view)) renderLater(); });
 let effDrawn = "";
 function renderGEff() { // Guild → Overview: PvE block | PvE-or-PvP gauge | PvP block, from v3/core.js
   const el = $("#g-eff"); if (!el || view !== "overview" || !window.V3) return;
