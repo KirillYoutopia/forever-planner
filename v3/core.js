@@ -18,7 +18,7 @@
   const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   const WD = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
   const G_MIN = 10;          // Blizzard gives a character profile from level 10; the feed shows characters 10+
-  const HORIZON = 30;        // days of feed history
+  const HORIZON = Math.min(365, +window.V3_HOST?.horizon || 30); // days of feed history (v4.html asks for more, for its Activity page)
   const IDLE_DAYS = 14;
 
   // ---------- dates (daily snapshots are Paris days) ----------
@@ -145,7 +145,7 @@
         const bk = P.bk?.[s] && Y.bk?.[s] ? sumO(Y.bk[s]) - sumO(P.bk[s]) : 0, pr = P.pr?.[s] && Y.pr?.[s] ? sumO(Y.pr[s]) - sumO(P.pr[s]) : 0;
         const parts = [b > a && `<b>${a} → ${b}</b>`, q > 0 && plural(q, "quest", "quests"), bk > 0 && plural(bk, "dungeon boss", "dungeon bosses"),
           hk > 0 && `${fmtN(hk)} HK`, pr > 0 && `+${fmtN(pr)} profession skill`].filter(Boolean);
-        if (parts.length && b >= G_MIN) push({ ...base, id: `day:${s}:${Y.id}`, kind: "level", slug: s, title: `${nm(s)}${partial ? " today" : ""}`, sub: parts.join(" · ") + (partial ? " <i>(so far)</i>" : ""), icon: portrait(s), lv: b - a, q });
+        if (parts.length && b >= G_MIN) push({ ...base, id: `day:${s}:${Y.id}`, kind: "level", slug: s, title: `${nm(s)}${partial ? " today" : ""}`, sub: parts.join(" · ") + (partial ? " <i>(so far)</i>" : ""), icon: portrait(s), lv: b - a, q, hk });
         if (b < G_MIN) continue;
         // profession milestones (the highest one crossed per profession)
         if (P.pr?.[s] && Y.pr?.[s]) for (const [prof, v] of Object.entries(Y.pr[s])) {
