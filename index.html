@@ -4056,7 +4056,7 @@ function renderAttune() {
       <td class="l">${r.next ? `${esc(r.next[1])}${r.log ? ` <span class="cap">· in the quest log</span>` : ""}` : ""}</td></tr>`).join("")}</tbody></table></div>` : `<p class="empty">No one has started it yet.</p>`}
     <p class="gnote">From the armory's list of completed quests (updated hourly): the Horde chain from Warlord's Command (Lower Blackrock Spire) to Blood of the Black Dragon Champion. Shown: player characters level 50+ and anyone who has started it.</p>`;
 }
-// Weekly raid lockouts. Assumed: the reset is every Wednesday 05:00 CET (WoW Forever hasn't published it); the first lockout runs from the opening.
+// Weekly raid lockouts: the EU reset is every Wednesday 05:00 CET (confirmed in game 2027-01-01); the first lockout runs from the opening.
 const RESET_0 = Date.UTC(2026, 11, 16, 4, 0), WEEK = 7 * 864e5;
 const lockoutOf = t => t < RESET_0 ? 0 : Math.floor((t - RESET_0) / WEEK) + 1;
 const lockoutStart = i => i ? RESET_0 + (i - 1) * WEEK : RAIDS_AT;
@@ -4244,7 +4244,7 @@ function renderRaidCds() {
     }).join("");
     cards.push(`<div class="lk"><b>Lockout ${i + 1}</b> <span class="cap">${day(from)} – ${day(to - 1)}${i === cur ? " · now" : ""}</span>${lines || `<p class="cap">No logged raids${i === cur ? " yet" : ""}.</p>`}</div>`);
   }
-  el.innerHTML = `<h3 class="sub">Lockout by lockout</h3>${cards.join("")}<p class="gnote">Green: killed in that lockout; a percentage: the boss's health left on the best wipe; faded: not pulled. Only logged nights count. The weekly reset is assumed to be Wednesday 05:00 CET.</p>`;
+  el.innerHTML = `<h3 class="sub">Lockout by lockout</h3>${cards.join("")}<p class="gnote">Green: killed in that lockout; a percentage: the boss's health left on the best wipe; faded: not pulled. Only logged nights count. The weekly reset is Wednesday 05:00 CET.</p>`;
 }
 // pugs: the raid night page (PUGs behind a button); the raid page passes false and shows guild members only.
 function logCard(r, pugs) {
@@ -6320,7 +6320,7 @@ function tick() {
   $("#rd-num").hidden = false; $("#rd-done").hidden = true;
   if (left <= 0 && $("#rd-cdh").textContent !== "Until the weekly raid reset") {
     $("#rd-cdh").textContent = "Until the weekly raid reset";
-    $("#rd-sub").textContent = `${new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }).format(new Date(nextReset()))} your time. Assumed: every Wednesday, 05:00 CET.`;
+    $("#rd-sub").textContent = `${new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }).format(new Date(nextReset()))} your time. Every Wednesday, 05:00 CET.`;
   }
   if (rl > 0) { const s = Math.floor(rl / 1000);
     $("#rd-d").textContent = Math.floor(s / 86400); $("#rd-h").textContent = pad2(Math.floor(s % 86400 / 3600));
