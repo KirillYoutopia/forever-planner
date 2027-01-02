@@ -6,7 +6,7 @@
 <title>Kute Expats · V4 preview</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230b1017'/%3E%3Cpath d='M16 5l3 8h8l-6.5 5 2.5 8-7-5-7 5 2.5-8L5 13h8z' fill='%23e0ab4a'/%3E%3C/svg%3E">
 <style>html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style>
-<script>try { const t = localStorage.getItem("wf-theme"); if (t === "dark" || t === "light") document.documentElement.dataset.theme = t; } catch {} // before CSS paints: no flash of the other theme</script>
+<script>try { const t = localStorage.getItem("wf-theme"); if (t === "dark" || t === "light" || t === "v3") document.documentElement.dataset.theme = t; } catch {} // before CSS paints: no flash of the other theme</script>
 <style>
 /* Layout: one column of panels. Apple-style pass (2026-11-20): system font, soft large-radius surfaces, gold only for the current choice. */
 :root {
@@ -74,7 +74,7 @@
   --stone-fg: #e4e7eb;
 }
 @media (prefers-color-scheme: light) {
-  :root:not([data-theme="dark"]) {
+  :root:not([data-theme="dark"]):not([data-theme="v3"]) {
     color-scheme: light;
     --bg: #f5f5f7;
     --panel: #ffffff;
@@ -190,7 +190,7 @@ body {
 /* theme: one round button that cycles Auto → Dark → Light (sidebar top, phone header) */
 .side-brand { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
 .thm { flex: none; width: 32px; height: 32px; min-height: 0; padding: 0; justify-content: center; border: 0; border-radius: 50%; background: var(--cell); color: var(--muted); font-size: 16px; line-height: 1; }
-.side .thm { display: grid; place-items: center; min-height: 0; padding: 0; border-radius: 50%; background: var(--cell); }
+.side .thm { display: grid; place-items: center; justify-content: center; min-height: 0; padding: 0; border-radius: 50%; background: var(--cell); }
 .thm:hover { color: var(--fg); }
 /* page tabs for pages that share one menu item (Guild, Tavern, Plans) */
 .vtabs { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid var(--line); margin-bottom: -4px; }
@@ -1511,6 +1511,72 @@ select, .add input, .rtools input, .rf select, .rf input { border-radius: var(--
 .hm-news li:last-child { border-bottom: 0; }
 .hm-news a { font-weight: 600; line-height: 1.35; }
 .hm-news li.blue a { color: var(--tank); }
+/* Home: cards on top */
+.hm-top { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.hm-top[hidden] { display: none; }
+.hmc { display: flex; flex-direction: column; gap: 2px; padding: 14px 16px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-lg); box-shadow: var(--shadow-1); color: var(--fg); text-decoration: none; min-width: 0; }
+.hmc:hover { border-color: var(--accent); }
+.hmc span { font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+.hmc b { font: 600 22px/1.25 var(--font-display); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hmc small { color: var(--muted); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hmc.hc b { color: var(--horde); }
+@media (max-width: 1100px) { .hm-top { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 420px) { .hm-top { gap: 8px; } .hmc { padding: 10px 12px; } .hmc b { font-size: 18px; } }
+/* Home: core players on a raid this lockout */
+.hm-core { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.hm-cp { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; padding: 2px 9px 2px 7px; border-radius: 999px; background: var(--cell); }
+.hm-cp i { font-style: normal; font-size: 12px; width: 12px; text-align: center; }
+.hm-cp.full { background: color-mix(in srgb, var(--healer) 22%, transparent); font-weight: 600; }
+.hm-cp.part { background: color-mix(in srgb, var(--gold) 22%, transparent); }
+.hm-cp.none { color: var(--muted); }
+.hm-cp small { color: var(--muted); font-size: 11px; }
+/* Activity page */
+.act-f { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; margin-bottom: 10px; }
+.act-f select { max-width: 260px; }
+.act-big { display: inline-flex; gap: 6px; align-items: center; font-size: 14px; }
+.act-kinds { margin-bottom: 8px; }
+.act-kinds .chip[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
+.act-kinds .chip small { opacity: .7; }
+.act-day { margin-top: 18px; }
+/* sidebar: a section's pages, under the current section and as a flyout on hover */
+.side-sub { display: none; flex-direction: column; margin: 0 0 4px 12px; padding-left: 8px; border-left: 1px solid var(--line); }
+.side-sub.cur { display: flex; }
+.side .side-sub button { min-height: 30px; padding: 4px 10px; font-size: 13px; font-weight: 500; color: var(--muted); }
+.side .side-sub button[aria-pressed="true"] { color: var(--fg); background: transparent; box-shadow: none; font-weight: 600; }
+.side .has-sub::after { content: "›"; color: var(--muted); font-weight: 400; }
+.side .has-sub[aria-pressed="true"]::after { content: none; }
+.side-fly { position: fixed; z-index: 30; min-width: 190px; padding: 6px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-md); box-shadow: var(--shadow-2); display: flex; flex-direction: column; }
+.side-fly[hidden] { display: none; }
+.side-fly p { margin: 2px 10px 4px; font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); font-weight: 700; }
+.side-fly button { border: 0; background: transparent; text-align: left; padding: 7px 10px; border-radius: 6px; color: var(--fg); font-weight: 500; }
+.side-fly button:hover { background: var(--panel-2); }
+@media (max-width: 899px) { .side-sub, .side-sub.cur, .side-fly { display: none; } .side .has-sub::after { content: none; } }
+/* Theme "Guild hall" (data-theme="v3"): the look of the V3 preview (v3.html): slate and teal, gold trim, serif headings, hearth glow */
+:root[data-theme="v3"] {
+  color-scheme: dark;
+  --font-display: Georgia, "Iowan Old Style", "Palatino Linotype", "Book Antiqua", serif;
+  --bg: #141a1e; --panel: #202a30; --panel-2: #26323a; --cell: #1a2328; --line: #313e46;
+  --fg: #e9e4d8; --muted: #a7a194; --accent: #c9a45c; --accent-ink: #1a1203; --focus: #e8c77f; --track: #2a363e;
+  --healer: #78ad83; --bar: #5b6b73;
+  --radius-lg: 14px; --radius-md: 10px; --radius-sm: 7px;
+  --shadow-1: 0 1px 0 rgb(0 0 0 / .25); --shadow-2: 0 10px 28px rgb(0 0 0 / .28);
+  --material: color-mix(in srgb, #1c252b 80%, transparent);
+}
+:root[data-theme="v3"] body {
+  background: radial-gradient(ellipse 55% 40% at 8% 100%, rgb(214 138 58 / .14), transparent 70%) fixed,
+    radial-gradient(ellipse 45% 35% at 100% 0%, rgb(115 158 153 / .12), transparent 70%) fixed,
+    repeating-linear-gradient(90deg, rgb(255 255 255 / .015) 0 1px, transparent 1px 132px) fixed, var(--bg);
+}
+:root[data-theme="v3"] .panel, :root[data-theme="v3"] .kpi, :root[data-theme="v3"] .hmc { border: 1px solid var(--line); border-top-color: rgb(201 164 92 / .35); }
+:root[data-theme="v3"] h1, :root[data-theme="v3"] h2 { font-weight: 600; letter-spacing: .01em; }
+:root[data-theme="v3"] .side { background: linear-gradient(180deg, #1c252b, #161d22); }
+:root[data-theme="v3"] .side-brand .eyebrow, :root[data-theme="v3"] .hmc span, :root[data-theme="v3"] .hm-lab { color: var(--accent); letter-spacing: .12em; }
+:root[data-theme="v3"] .side-brand > div { padding-left: 38px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 72'%3E%3Cpath d='M32 3 L59 12 V36 C59 52 47 63 32 69 C17 63 5 52 5 36 V12 Z' fill='%23202a30' stroke='%23c9a45c' stroke-width='3'/%3E%3Cpath d='M32 20 l3.6 9.4 h10 l-8 6.1 3 9.6 -8.6 -6 -8.6 6 3 -9.6 -8 -6.1 h10 z' fill='%23c9a45c'/%3E%3C/svg%3E") left center / 30px 34px no-repeat; }
+:root[data-theme="v3"] .side-brand b { font-weight: 600; letter-spacing: .01em; }
+:root[data-theme="v3"] .hm-big { background: linear-gradient(180deg, #26323a, #1f292f); }
+:root[data-theme="v3"] .vtabs button[aria-pressed="true"] { color: var(--accent); }
+@media (max-width: 420px) { :root[data-theme="v3"] .hmc span { letter-spacing: .04em; } }
+:root[data-theme="v3"] .mbar { background: color-mix(in srgb, #141a1e 85%, transparent); }
 </style>
 
 </head>
@@ -1522,7 +1588,6 @@ select, .add input, .rtools input, .rf select, .rf input { border-radius: var(--
 <div class="side-bd" data-act="menu" hidden></div>
 <nav class="side" id="side" aria-label="Sections">
   <div class="side-brand"><div><div class="eyebrow">WoW Forever guild</div><b>Kute Expats</b></div><button type="button" class="thm" data-act="themecycle" aria-label="Theme: Auto" title="Theme: Auto"></button></div>
-  <a class="side-cd" href="#raids" title="Raid progress"><span class="scd-r">Raids in</span><b class="scd-r" id="scd-r">--</b><span>Hardcore in</span><b id="scd-h">--</b></a>
   <button type="button" class="tb" data-act="nav" data-nav="home" aria-pressed="true">Home</button>
   <button type="button" data-act="nav" data-nav="overview" aria-pressed="false">Guild</button>
   <button type="button" class="tb" data-act="nav" data-nav="char" aria-pressed="false">Characters</button>
@@ -1544,14 +1609,25 @@ select, .add input, .rtools input, .rf select, .rf input { border-radius: var(--
 </nav>
 <div class="wrap">
 
-  <nav class="vtabs" data-view="home news" aria-label="Home pages"><button type="button" data-act="nav" data-nav="home">Now</button><button type="button" data-act="nav" data-nav="news">News</button></nav>
-  <nav class="vtabs" data-view="overview guild raidprep fame stats calendar" aria-label="Guild pages"><button type="button" data-act="nav" data-nav="overview">Overview</button><button type="button" data-act="nav" data-nav="guild">By day</button><button type="button" data-act="nav" data-nav="raidprep">Preparation</button><button type="button" data-act="nav" data-nav="fame">Hall of Fame</button><button type="button" data-act="nav" data-nav="stats">Records</button><button type="button" data-act="nav" data-nav="calendar">Calendar</button></nav>
+  <nav class="vtabs" data-view="home activity news" aria-label="Home pages"><button type="button" data-act="nav" data-nav="home">Now</button><button type="button" data-act="nav" data-nav="activity">Activity</button><button type="button" data-act="nav" data-nav="news">News</button></nav>
+  <nav class="vtabs" data-view="overview guild raidprep fame stats calendar" aria-label="Guild pages"><button type="button" data-act="nav" data-nav="overview">Overview</button><button type="button" data-act="nav" data-nav="guild">By day</button><button type="button" data-act="nav" data-nav="fame">Hall of Fame</button><button type="button" data-act="nav" data-nav="stats">Records</button><button type="button" data-act="nav" data-nav="calendar">Calendar</button><button type="button" data-act="nav" data-nav="raidprep">Raid preparation</button></nav>
   <nav class="vtabs" data-view="char streamers" aria-label="Character pages"><button type="button" data-act="nav" data-nav="char">Guild</button><button type="button" data-act="nav" data-nav="streamers">Friends and streamers</button></nav>
   <nav class="vtabs" data-view="raids dungeons" aria-label="PvE pages"><button type="button" data-act="nav" data-nav="raids">Raids</button><button type="button" data-act="nav" data-nav="dungeons">Dungeons</button></nav>
   <nav class="vtabs" data-view="tavern bets" aria-label="Tavern pages"><button type="button" data-act="nav" data-nav="tavern">Duels and wallet</button><button type="button" data-act="nav" data-nav="bets">Bets</button></nav>
   <nav class="vtabs" data-view="admin soon plan" aria-label="Admin pages"><button type="button" data-act="nav" data-nav="admin">Admin</button><button type="button" data-act="nav" data-nav="soon">Coming up</button><button type="button" class="old" data-act="nav" data-nav="plan">Old planning</button></nav>
   <div id="note"></div>
 
+  <div class="hm-top" id="hm-top" data-view="home"></div>
+  <section class="panel" aria-labelledby="h-act" data-view="activity" hidden>
+    <div class="panel-head"><h2 id="h-act">Activity</h2><span class="cap" id="act-cap"></span></div>
+    <div class="act-f">
+      <div class="seg" role="group" aria-label="Period" id="act-per"></div>
+      <select id="act-who" aria-label="Character or player"></select>
+      <label class="act-big"><input type="checkbox" id="act-big"> Highlights only</label>
+    </div>
+    <div class="hm-chips act-kinds" role="group" aria-label="Category" id="act-kind"></div>
+    <div id="act-list"></div>
+  </section>
   <div class="hm" data-view="home">
     <section class="panel hm-act" aria-labelledby="h-hm-act">
       <div class="panel-head"><h2 id="h-hm-act">Activity</h2><span class="cap" id="hm-act-cap"></span></div>
@@ -2009,7 +2085,7 @@ select, .add input, .rtools input, .rf select, .rf input { border-radius: var(--
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.min.js"></script>
 <script src="config.js"></script>
 <script src="store.js"></script>
-<script>window.V3_HOST = { db: window.WFStore.db() }; // v3/core.js (the activity feed) reads through this page's connection</script>
+<script>window.V3_HOST = { db: window.WFStore.db(), horizon: 90 }; // v3/core.js (the activity feed) reads through this page's connection</script>
 <script src="v3/core.js"></script>
 <script>
 const CLASSES = [
@@ -2116,7 +2192,7 @@ function render() {
   if (editing()) { dirty = true; return; }
   dirty = false;
   // one broken section (bad data) must not blank every section after it
-  for (const f of [renderNote, renderSize, renderComp, renderPoll, renderGrid, renderChars, renderCal, renderSheet, renderCharts, renderProfs, renderSoon, renderGuild, renderPvp, renderDgs, renderDg, renderCmp, renderStreamers, renderStats, renderRecipes, renderAh, renderRaidReady, renderAttune, renderRaidTiles, renderRaidCds, renderOverviewPage, renderRaid, renderRun, renderRaidHall, renderChanges, renderHome, renderGEff, renderPvpV4, renderVisits, renderYday, renderOrderBadge, notifyCheck, renderMe, renderOnline, renderDr, renderWallet, renderBets, renderFame, syncFame, renderAdmin])
+  for (const f of [renderNote, renderSize, renderComp, renderPoll, renderGrid, renderChars, renderCal, renderSheet, renderCharts, renderProfs, renderSoon, renderGuild, renderPvp, renderDgs, renderDg, renderCmp, renderStreamers, renderStats, renderRecipes, renderAh, renderRaidReady, renderAttune, renderRaidTiles, renderRaidCds, renderOverviewPage, renderRaid, renderRun, renderRaidHall, renderChanges, renderHome, renderActivity, renderGEff, renderPvpV4, renderVisits, renderYday, renderOrderBadge, notifyCheck, renderMe, renderOnline, renderDr, renderWallet, renderBets, renderFame, syncFame, renderAdmin])
     try { f(); } catch (e) { console.error(f.name, e); }
   $("#new-name").disabled = $("#add-btn").disabled = readOnly || offline || !auth?.admin;
   renderAuth();
@@ -3259,6 +3335,9 @@ document.addEventListener("click", e => {
   }
   else if (act === "visitsreload") { visits = null; visitsErr = ""; loadVisits(); }
   else if (act === "newssrc") { newsSrc = b.dataset.k || ""; renderNews(); }
+  else if (act === "actper") { actF.per = +b.dataset.k || 7; actF.n = 150; renderActivity(); }
+  else if (act === "actkind") { actF.kind = b.dataset.k || ""; renderActivity(); }
+  else if (act === "actmore") { actF.n += 150; renderActivity(); }
   else if (act === "rcol") { // V4: show or hide a roster column (kept in this browser)
     const k = b.dataset.k; rHide.has(k) ? rHide.delete(k) : rHide.add(k);
     try { localStorage.setItem("wf-v4-cols", JSON.stringify([...rHide])); } catch {}
@@ -3274,7 +3353,7 @@ document.addEventListener("click", e => {
   else if (act === "ovclr") { ovF = { cls: "", race: "", lvl: "", act: "", sex: "", role: "" }; renderGuild(); }
   else if (act === "ovf") { ovAll = b.dataset.v === "true"; renderGuild(); }
   else if (act === "menu") menu(!$("#side").classList.contains("open"));
-  else if (act === "themecycle") { const t = document.documentElement.dataset.theme || ""; setTheme({ "": "dark", dark: "light", light: "" }[t]); }
+  else if (act === "themecycle") { const t = document.documentElement.dataset.theme || ""; setTheme({ "": "dark", dark: "light", light: "v3", v3: "" }[t]); }
   else if (act === "zoom") { $("#lb img").src = b.dataset.src || "roadmap.webp"; $("#lb").classList.toggle("char", !!b.dataset.src); $("#lb").hidden = false; if (b.dataset.slug) show3d(b.dataset.slug); }
   else if (act === "unzoom") { $("#lb").hidden = true; close3d(); }
   else if (act === "calmore") { calWeeks = Math.min(12, calWeeks + 4); render(); }
@@ -4498,7 +4577,7 @@ function renderRaid() {
   const nights = Object.keys(byLk).sort((a, b) => b - a).map(L => `<div class="lk"><b>Lockout ${+L + 1}</b> <span class="cap">${day(lockoutStart(+L))} – ${day(lockoutStart(+L + 1) - 1)}</span><ul class="rd-nights">${byLk[L].sort((a, b) => b.start - a.start).map(r => {
       const ks = new Set(r.fights.filter(f => f.kill).map(f => f.enc)), np = r.fights.length, d = new Date(r.start);
       return `<li><a href="#run/${encodeURIComponent(r.code)}"><b>${day(r.start)}, ${d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}</b></a> <span class="cap">${ks.size} ${plural(ks.size, "kill", "kills", "kills")} · ${np} ${plural(np, "pull", "pulls", "pulls")} · ${Math.round(((+r.end || r.start) - r.start) / 6e4)} min</span> <a class="glink" href="#run/${encodeURIComponent(r.code)}">Night detail →</a></li>`; }).join("")}</ul></div>`).join("");
-  const prep = R.id === "ony" ? `<p class="gnote rd-prep">Who is attuned to Onyxia: <a href="#raidprep">Guild → Preparation</a>.</p>` : `<p class="gnote rd-prep">Gear and enchants before the raid: <a href="#raidprep">Guild → Preparation</a>.</p>`;
+  const prep = R.id === "ony" ? `<p class="gnote rd-prep">Who is attuned to Onyxia: <a href="#raidprep">Guild → Raid preparation</a>.</p>` : `<p class="gnote rd-prep">Gear and enchants before the raid: <a href="#raidprep">Guild → Raid preparation</a>.</p>`;
   el.innerHTML = back + hero + tiles + bossTab + best + playerTab + deathHtml + prep + `<h3 class="sub">Raid nights</h3>` + nights
     + `<p class="gnote">From Warcraft Logs (personal logs for now). Guild members only: PUGs are listed on each raid night's own page. Parse: WCL's percentile for the spec on that boss, by DPS, and by HPS for healers.</p>`;
 }
@@ -6424,12 +6503,13 @@ function wantLazy() { // big collections, fetched when a page that uses them ope
   if (["home", "raids", "raid", "run", "fame", "changes", "char", "overview"].includes(view)) dbRef?.want?.("wlogs");
 }
 // pages without their own menu item, by the item that holds them (merged pages are tabs: .vtabs)
-const NAV_TOP = { news: "home", guild: "overview", raidprep: "overview", fame: "overview", stats: "overview", calendar: "overview", streamers: "char", cmp: "char", raid: "raids", run: "raids", dungeons: "raids", dungeon: "raids", bets: "tavern", soon: "admin", plan: "admin" };
+const NAV_TOP = { news: "home", activity: "home", guild: "overview", raidprep: "overview", fame: "overview", stats: "overview", calendar: "overview", streamers: "char", cmp: "char", raid: "raids", run: "raids", dungeons: "raids", dungeon: "raids", bets: "tavern", soon: "admin", plan: "admin" };
 function applyView() {
   wantLazy(); trackView();
   document.querySelectorAll("[data-view]").forEach(el => { el.hidden = !el.dataset.view.split(" ").includes(view); });
   const top = NAV_TOP[view] || view; // the menu item that holds this page
-  document.querySelectorAll(".side [data-nav], .tabbar [data-nav]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.nav === top)));
+  document.querySelectorAll(".side > [data-nav], .tabbar [data-nav]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.nav === top)));
+  document.querySelectorAll(".side-sub").forEach(s => { s.classList.toggle("cur", s.dataset.top === top); s.querySelectorAll("[data-nav]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.nav === view))); });
   document.querySelectorAll(".vtabs [data-nav]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.nav === view)));
   if (view === "char") { renderGSheet(); scrollTo(0, 0); }
   if (view !== "dungeon" && view !== "cmp") document.title = DOC_TITLE;
@@ -6455,16 +6535,17 @@ function menu(on) { // phone "More" sheet; on wide screens the sidebar is always
 const THEME_ICON = { // currentColor line icons: half disc (follows the system), moon, sun
   auto: `<svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><circle cx="10" cy="10" r="7" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M10 3a7 7 0 0 1 0 14z" fill="currentColor"/></svg>`,
   dark: `<svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M15.5 12.6A6.5 6.5 0 0 1 7.4 4.5a6.5 6.5 0 1 0 8.1 8.1z" fill="currentColor"/></svg>`,
-  light: `<svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><circle cx="10" cy="10" r="3.6" fill="currentColor"/><path d="M10 1.5v2.5M10 16v2.5M1.5 10H4M16 10h2.5M4 4l1.8 1.8M14.2 14.2 16 16M4 16l1.8-1.8M14.2 5.8 16 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>` };
-// Theme: "" follows the system, "dark"/"light" force one; remembered per browser.
+  light: `<svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><circle cx="10" cy="10" r="3.6" fill="currentColor"/><path d="M10 1.5v2.5M10 16v2.5M1.5 10H4M16 10h2.5M4 4l1.8 1.8M14.2 14.2 16 16M4 16l1.8-1.8M14.2 5.8 16 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>`,
+  v3: `<svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M10 1.8 17 4.2v5.6c0 4-3 6.9-7 8.4-4-1.5-7-4.4-7-8.4V4.2z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="m10 6 1.1 2.8h3l-2.4 1.8.9 2.9L10 11.7l-2.6 1.8.9-2.9-2.4-1.8h3z" fill="currentColor"/></svg>` };
+// Theme: "" follows the system, "dark"/"light" force one, "v3" is the Guild hall look; remembered per browser.
 function setTheme(t) {
   if (t) document.documentElement.dataset.theme = t; else delete document.documentElement.dataset.theme;
   try { t ? localStorage.setItem("wf-theme", t) : localStorage.removeItem("wf-theme"); } catch {}
-  const lbl = "Theme: " + ({ dark: "Dark", light: "Light" }[t] || "Auto");
+  const lbl = "Theme: " + ({ dark: "Dark", light: "Light", v3: "Guild hall" }[t] || "Auto");
   document.querySelectorAll("[data-act=themecycle]").forEach(b => { b.setAttribute("aria-label", lbl); b.title = lbl; b.innerHTML = THEME_ICON[t || "auto"]; });
 }
 setTheme(document.documentElement.dataset.theme || "");
-const VIEWS = ["home", "char", "streamers", "ah", "news", "calendar", "soon", "guild", "recipes", "pvp", "dungeons", "raids", "raidprep", "raid", "run", "stats", "overview", "tavern", "bets", "fame", "plan", "admin", "changes"];
+const VIEWS = ["home", "char", "streamers", "ah", "news", "activity", "calendar", "soon", "guild", "recipes", "pvp", "dungeons", "raids", "raidprep", "raid", "run", "stats", "overview", "tavern", "bets", "fame", "plan", "admin", "changes"];
 function readHash() { // #view, or #char/<slug> for a character card
   const h = location.hash.slice(1), c = /^char\/(.+)$/.exec(h), dg = /^dg\/(.+)$/.exec(h), cm = /^cmp\/([^/]+)\/([^/]+)$/.exec(h), ah = /^ah\/(\d{1,9})$/.exec(h), rd = /^raid\/([a-z]+)$/.exec(h), rn = /^run\/([A-Za-z0-9]{8,32})$/.exec(h);
   if (ah) { view = "ah"; ahSel = +ah[1]; }
@@ -6506,18 +6587,15 @@ function tick() {
   if (rl > 0) { const s = Math.floor(rl / 1000);
     $("#rd-d").textContent = Math.floor(s / 86400); $("#rd-h").textContent = pad2(Math.floor(s % 86400 / 3600));
     $("#rd-m").textContent = pad2(Math.floor(s % 3600 / 60)); $("#rd-s").textContent = pad2(s % 60); }
-  document.querySelectorAll(".scd-r").forEach(x => { x.hidden = left <= 0; }); // raids open: only the Hardcore row stays
-  $("#scd-r").textContent = left > 0 ? `${Math.floor(left / 864e5)}d ${pad2(Math.floor(left % 864e5 / 36e5))}:${pad2(Math.floor(left % 36e5 / 6e4))}:${pad2(Math.floor(left % 6e4 / 1e3))}` : "open";
+  hmTick();
   const hc = HC_AT - Date.now();
   if (hc > 0) {
     const days = Math.ceil(hc / 864e5);
     $("#cd-hc-n").textContent = days;
     $("#cd-hc-u").textContent = plural(days, "day", "days", "days");
-    $("#scd-h").textContent = `${days} ${plural(days, "day", "days", "days")}`;
   } else {
     $("#cd-hc-n").textContent = "—";
     $("#cd-hc-u").textContent = "Hardcore is live";
-    $("#scd-h").textContent = "—";
   }
 }
 function setLaunchNote() {
@@ -6623,7 +6701,8 @@ function renderHome() {
   const big = ev.filter(e => e.big && today - dayNum(e.day) <= 7).slice(0, 6), bigIds = new Set(big.map(e => e.id));
   let rest = ev.filter(e => !bigIds.has(e.id) && today - dayNum(e.day) <= 1);
   if (rest.length < 8) rest = ev.filter(e => !bigIds.has(e.id)).slice(0, 20);
-  $("#hm-act-cap").textContent = ev.length ? `${ev.filter(e => dayNum(e.day) === today).length} today · ${ev.length} in 30 days` : "";
+  $("#hm-act-cap").innerHTML = ev.length ? `${ev.filter(e => dayNum(e.day) === today).length} today · <a class="glink" href="#activity">All activity →</a>` : "";
+  renderHomeTop(ev, today);
   $("#hm-big").innerHTML = big.length ? `<h3 class="sub">Highlights, last 7 days</h3><ol class="hm-bigs">${big.map(e => hmEvent(e, true)).join("")}</ol>` : "";
   $("#hm-feed").innerHTML = ev.length ? `<h3 class="sub">Latest</h3><ol class="hm-evs">${rest.slice(0, 30).map(e => hmEvent(e, false)).join("")}</ol>`
     : `<p class="empty">${S.got.has("glevels") ? "Nothing happened in the last 30 days." : offline ? "No connection to the database." : "Loading the activity…"}</p>`;
@@ -6632,12 +6711,22 @@ function renderHome() {
   $("#hm-reset").textContent = Date.now() < RAIDS_AT ? "" : `Lockout ${cur + 1} · resets in ${hmLeft(next)}`;
   const rows = RAIDS.map(R => {
     const d = raidData(R.name), bs = d.bosses.map(b => ({ b, k: b.pulls.some(f => f.kill && f.at >= from && f.at < next), tried: b.pulls.some(f => f.at >= from && f.at < next) }));
-    const saved = new Set(); for (const b of d.bosses) for (const f of b.pulls) if (f.kill && f.at >= from && f.at < next) for (const x of f.p || []) if (wlGuild(x[0])) saved.add(x[0]);
-    const n = bs.length || R.bosses || 0, k = bs.filter(x => x.k).length;
+    const saved = new Set(), byP = {}; // byP[playerId] = { b: bosses their characters killed, c: those characters }
+    for (const b of d.bosses) for (const f of b.pulls) if (f.kill && f.at >= from && f.at < next) for (const x of f.p || []) if (wlGuild(x[0])) {
+      saved.add(x[0]); const o = ownerOf(String(x[0]).toLowerCase().replace(/ /g, "-"));
+      if (o) { const r = byP[o.id] ??= { b: new Set(), c: new Set() }; r.b.add(b.n); r.c.add(x[0]); }
+    }
+    const n = bs.length || R.bosses || 0, k = bs.filter(x => x.k).length, killed = bs.filter(x => x.k).length;
+    const core = players.filter(p => CORE.has(p.id)), coreIn = core.filter(p => byP[p.id]);
+    const others = [...saved].filter(nm => !core.some(p => byP[p.id]?.c.has(nm))).sort();
+    const coreRow = saved.size ? `<div class="hm-core" aria-label="Core players this lockout">${core.map(p => { const r = byP[p.id], got = r ? r.b.size : 0;
+        const st = !r ? "none" : got >= killed ? "full" : "part";
+        return `<span class="hm-cp ${st}" title="${esc(r ? `${[...r.c].join(", ")}: ${[...r.b].join(", ")}` : "Not saved this lockout")}"><i aria-hidden="true">${st === "full" ? "✓" : st === "part" ? "◐" : "–"}</i>${esc(p.name)}${st === "part" ? ` <small>${got}/${killed}</small>` : ""}</span>`; }).join("")}</div>
+      <p class="cap hm-saved">Core: ${coreIn.length} of ${core.length} saved${coreIn.some(p => byP[p.id].b.size < killed) ? " (◐ = only some of the killed bosses)" : ""}${others.length ? ` · also: ${others.map(wlWho).join(", ")}` : ""}</p>` : "";
     return `<div class="hm-raid"><div class="hm-rh"><a href="#raid/${R.id}"><b>${esc(R.name)}</b></a><span class="cap">${k} / ${n || "?"}</span></div>
       <i class="dprog" style="--w:${n ? Math.round(k / n * 100) : 0}%"></i>
       ${!bs.some(x => x.tried) ? `<p class="cap hm-saved">Not raided this lockout.</p>` : bs.length ? `<div class="wl-pulls">${bs.map(x => `<span class="wl-pull${x.k ? " kill" : x.tried ? "" : " no"}">${esc(x.b.n)}</span>`).join("")}</div>` : ""}
-      ${saved.size ? `<p class="cap hm-saved">Saved: ${[...saved].sort().map(wlWho).join(", ")}</p>` : ""}</div>`;
+      ${coreRow}</div>`;
   }).join("");
   $("#hm-raid").innerHTML = Date.now() < RAIDS_AT ? `<p class="empty">Raids open in ${hmLeft(RAIDS_AT)}.</p>` : rows + `<p class="gnote">From the Warcraft Logs reports of our raid nights. Reset assumed Wednesday 05:00 CET.</p>`;
   // who's around: on the site now (presence) and in game in the last 90 minutes (Blizzard's last login, synced hourly)
@@ -6650,7 +6739,96 @@ function renderHome() {
   $("#hm-news").innerHTML = items.length ? `<ol class="hm-news">${items.map(([t, link, ts, kind]) => `<li${kind === "blue" ? ` class="blue"` : ""}><a href="${esc(link)}" target="_blank" rel="noopener noreferrer">${esc(t)}</a><small>${kind === "blue" ? "Blue post" : "Wowhead"}${ts ? " · " + esc(V3.ago(+ts)) : ""}</small></li>`).join("")}</ol>`
     : `<p class="empty">${got.has("news") ? "No news yet." : "Loading…"}</p>`;
 }
-window.V3?.on(() => { if (["home", "overview", "pvp"].includes(view)) renderLater(); });
+/* Home: the strip of cards on top (Hardcore and raid reset countdowns, today, level 60) */
+function renderHomeTop(ev, today) {
+  const el = $("#hm-top"); if (!el) return;
+  const tdy = ev.filter(e => dayNum(e.day) === today), dayEv = tdy.filter(e => /^day:/.test(e.id));
+  const lv = dayEv.reduce((n, e) => n + Math.max(0, +e.lv || 0), 0), q = dayEv.reduce((n, e) => n + Math.max(0, +e.q || 0), 0), hk = dayEv.reduce((n, e) => n + Math.max(0, +e.hk || 0), 0);
+  const mem = guild?.members || {}, lvOf = sl => +mem[sl]?.level || 0, sl = Object.keys(mem);
+  const n60 = sl.filter(s => lvOf(s) >= 60).length, near = sl.filter(s => lvOf(s) < 60 && lvOf(s) >= 10).sort((a, b) => lvOf(b) - lvOf(a))[0];
+  const cur = lockoutOf(Date.now()), from = lockoutStart(cur), next = lockoutStart(cur + 1);
+  let down = 0, all = 0; for (const R of RAIDS) { const d = raidData(R.name); all += d.bosses.length || R.bosses || 0; down += d.bosses.filter(b => b.pulls.some(f => f.kill && f.at >= from && f.at < next)).length; }
+  const card = (cls, href, lab, big, sub) => `<a class="hmc ${cls}" href="${href}"><span>${lab}</span><b${cls ? ` id="hmc-${cls}"` : ""}>${big}</b><small>${sub}</small></a>`;
+  el.innerHTML = [
+    Date.now() < HC_AT ? card("hc", "#raids", "Hardcore starts in", hmCd(HC_AT), "5 Feb, 00:00 CET") : card("", "#fame", "Hardcore", "Live", "Since 5 Feb"),
+    Date.now() < RAIDS_AT ? card("rs", "#raids", "Raids open in", hmCd(RAIDS_AT), "10 Dec, 00:00 CET") : card("rs", "#raids", "Raid reset in", hmCd(next), `Lockout ${cur + 1} · ${down} of ${all} bosses down`),
+    card("", "#activity", "Today in the guild", lv || q || hk ? [lv && `+${lv} ${plural(lv, "level", "levels", "levels")}`, q && `${fmtN(q)} ${plural(q, "quest", "quests", "quests")}`].filter(Boolean).join(" · ") || `${fmtN(hk)} HK` : "Quiet so far",
+      `${tdy.length} ${plural(tdy.length, "event", "events", "events")}${hk && (lv || q) ? ` · ${fmtN(hk)} HK` : ""}`),
+    card("", "#overview", "Level 60", `${n60} ${plural(n60, "character", "characters", "characters")}`, near ? `Next: ${esc(V3.charName(near))}, ${lvOf(near)}` : "Everyone is there"),
+  ].join("");
+}
+const hmCd = t => { const ms = Math.max(0, t - Date.now()), d = Math.floor(ms / 864e5), h = Math.floor(ms / 36e5) % 24, m = Math.floor(ms / 6e4) % 60, s = Math.floor(ms / 1e3) % 60;
+  return d ? `${d}d ${h}h ${pad2(m)}m` : `${h}h ${pad2(m)}m ${pad2(s)}s`; };
+function hmTick() { // every second from tick(): only the two countdown numbers
+  if (view !== "home") return;
+  const hc = $("#hmc-hc"), rs = $("#hmc-rs"); if (hc) hc.textContent = hmCd(HC_AT);
+  if (rs) rs.textContent = hmCd(Date.now() < RAIDS_AT ? RAIDS_AT : nextReset());
+}
+
+/* Activity page (Home → Activity): the whole feed with filters (period, character or player, category, highlights) */
+const ACT_KINDS = [["", "All"], ["level", "Levels"], ["ach", "Achievements"], ["prof", "Professions"], ["dungeon", "Dungeons"], ["raid", "Raids"], ["pvp", "PvP"], ["record", "Records"], ["roster", "Roster"]];
+const ACT_PER = [[1, "Today"], [7, "7 days"], [30, "30 days"], [90, "90 days"]];
+const actF = { per: 7, kind: "", who: "", big: false, n: 150 };
+let actDrawn = "";
+function renderActivity() {
+  if (view !== "activity" || !window.V3) return;
+  const key = [V3.version, actF.per, actF.kind, actF.who, actF.big, actF.n, V3.parisDay()].join("|"); if (key === actDrawn) return; actDrawn = key;
+  const ev = V3.feed(), today = dayNum(V3.parisDay());
+  const whoOk = e => { if (!actF.who) return true; const [t, v] = [actF.who.slice(0, 2), actF.who.slice(2)];
+    if (t === "c:") return e.slug === v;
+    const p = players.find(x => x.id === v); return !!p && (e.pid === v || (e.slug && (p.char === e.slug || altsOf(p).includes(e.slug)))); };
+  const inPer = ev.filter(e => today - dayNum(e.day) < actF.per);
+  const list = inPer.filter(e => whoOk(e) && (!actF.big || e.big));
+  $("#act-per").innerHTML = ACT_PER.map(([d, t]) => `<button type="button" data-act="actper" data-k="${d}" aria-pressed="${actF.per === d}">${t}</button>`).join("");
+  const cnt = k => list.filter(e => !k || e.kind === k).length;
+  $("#act-kind").innerHTML = ACT_KINDS.filter(([k]) => !k || k === actF.kind || cnt(k)).map(([k, t]) => `<button type="button" class="chip" data-act="actkind" data-k="${k}" aria-pressed="${actF.kind === k}">${t} <small>${cnt(k)}</small></button>`).join("");
+  // who: players (all their characters), then every character that appears in the feed
+  const slugs = [...new Set(ev.map(e => e.slug).filter(Boolean))].sort((a, b) => V3.charName(a).localeCompare(V3.charName(b)));
+  const sel = $("#act-who");
+  if (document.activeElement !== sel) sel.innerHTML = `<option value="">Everyone</option><optgroup label="Players">${players.map(p => `<option value="p:${esc(p.id)}"${actF.who === "p:" + p.id ? " selected" : ""}>${esc(p.name)} (all characters)</option>`).join("")}</optgroup>
+    <optgroup label="Characters">${slugs.map(sl => `<option value="c:${esc(sl)}"${actF.who === "c:" + sl ? " selected" : ""}>${esc(V3.charName(sl))}</option>`).join("")}</optgroup>`;
+  $("#act-big").checked = actF.big;
+  const shown = list.filter(e => !actF.kind || e.kind === actF.kind);
+  $("#act-cap").textContent = `${shown.length} ${plural(shown.length, "event", "events", "events")}`;
+  if (!shown.length) { $("#act-list").innerHTML = `<p class="empty">${V3.S.got.has("glevels") ? "Nothing matches these filters." : "Loading the activity…"}</p>`; return; }
+  const byDay = []; for (const e of shown.slice(0, actF.n)) { const last = byDay[byDay.length - 1]; if (last && last.day === e.day) last.ev.push(e); else byDay.push({ day: e.day, ev: [e] }); }
+  $("#act-list").innerHTML = byDay.map(g => `<h3 class="sub act-day">${esc(dayNum(g.day) === today ? "Today" : V3.dayLabel(g.day))} <span class="cap">${g.ev.length}</span></h3>
+    <ol class="hm-evs">${g.ev.map(e => hmEvent(e, false)).join("")}</ol>`).join("")
+    + (shown.length > actF.n ? `<p><button type="button" class="glink" data-act="actmore">Show ${Math.min(150, shown.length - actF.n)} more</button></p>` : "")
+    + `<p class="gnote">From the daily snapshots, achievements, raid logs and the server's event log. It goes back 90 days at most.</p>`;
+}
+$("#act-who").addEventListener("change", e => { actF.who = e.target.value; actF.n = 150; renderActivity(); });
+$("#act-big").addEventListener("change", e => { actF.big = e.target.checked; actF.n = 150; renderActivity(); });
+
+/* Sidebar: every section's pages one click away (the current section lists them under it; others on hover) */
+function buildSubNav() {
+  const side = $("#side"), fly = document.createElement("div");
+  fly.className = "side-fly"; fly.hidden = true; document.body.append(fly);
+  for (const nav of document.querySelectorAll(".wrap .vtabs")) {
+    const items = [...nav.querySelectorAll("[data-nav]")].filter(b => !b.classList.contains("old"));
+    if (items.length < 2) continue;
+    const top = NAV_TOP[items[0].dataset.nav] || items[0].dataset.nav, btn = side.querySelector(`:scope > [data-nav="${top}"]`);
+    if (!btn) continue;
+    const sub = document.createElement("div"); sub.className = "side-sub"; sub.dataset.top = top;
+    sub.innerHTML = items.map(b => `<button type="button" data-act="nav" data-nav="${b.dataset.nav}" aria-pressed="false">${esc(b.textContent)}</button>`).join("");
+    btn.after(sub); btn.classList.add("has-sub"); btn.dataset.sub = top;
+  }
+  let hide = 0;
+  const close = () => { hide = setTimeout(() => { fly.hidden = true; }, 180); };
+  side.addEventListener("mouseover", e => {
+    const b = e.target.closest(".has-sub"); if (!b || !matchMedia("(min-width: 900px) and (hover: hover)").matches) return;
+    clearTimeout(hide);
+    if (b.getAttribute("aria-pressed") === "true") { fly.hidden = true; return; } // its pages are already listed under it
+    const sub = side.querySelector(`.side-sub[data-top="${b.dataset.sub}"]`), r = b.getBoundingClientRect();
+    fly.innerHTML = `<p>${esc(b.firstChild.textContent)}</p>` + sub.innerHTML; fly.style.top = Math.max(8, r.top - 6) + "px"; fly.style.left = (side.getBoundingClientRect().right + 6) + "px"; fly.hidden = false;
+  });
+  side.addEventListener("mouseout", e => { if (!e.relatedTarget || !fly.contains(e.relatedTarget)) close(); });
+  fly.addEventListener("mouseover", () => clearTimeout(hide));
+  fly.addEventListener("mouseout", e => { if (!e.relatedTarget || !(fly.contains(e.relatedTarget) || e.relatedTarget.closest?.(".has-sub"))) close(); });
+  fly.addEventListener("click", e => { if (e.target.closest("[data-nav]")) fly.hidden = true; });
+}
+buildSubNav();
+window.V3?.on(() => { if (["home", "overview", "pvp", "activity"].includes(view)) renderLater(); });
 let effDrawn = "";
 function renderGEff() { // Guild → Overview: PvE block | PvE-or-PvP gauge | PvP block, from v3/core.js
   const el = $("#g-eff"); if (!el || view !== "overview" || !window.V3) return;
