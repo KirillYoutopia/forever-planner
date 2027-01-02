@@ -1543,14 +1543,17 @@ select, .add input, .rtools input, .rf select, .rf input { border-radius: var(--
 .side-sub.cur { display: flex; }
 .side .side-sub button { min-height: 30px; padding: 4px 10px; font-size: 13px; font-weight: 500; color: var(--muted); }
 .side .side-sub button[aria-pressed="true"] { color: var(--fg); background: transparent; box-shadow: none; font-weight: 600; }
-.side .has-sub::after { content: "›"; color: var(--muted); font-weight: 400; }
-.side .has-sub[aria-pressed="true"]::after { content: none; }
+.side .sub-tog { display: grid; place-items: center; width: 26px; height: 26px; margin: -4px -6px -4px 0; border-radius: 6px; color: var(--muted); font-weight: 400; font-size: 16px; transition: transform .15s; }
+.side .sub-tog:hover { background: var(--cell); color: var(--fg); }
+.side .has-sub.open .sub-tog { transform: rotate(90deg); }
+.side .has-sub[aria-pressed="true"] .sub-tog { display: none; }
+.side-sub.open { display: flex; }
 .side-fly { position: fixed; z-index: 30; min-width: 190px; padding: 6px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-md); box-shadow: var(--shadow-2); display: flex; flex-direction: column; }
 .side-fly[hidden] { display: none; }
 .side-fly p { margin: 2px 10px 4px; font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); font-weight: 700; }
 .side-fly button { border: 0; background: transparent; text-align: left; padding: 7px 10px; border-radius: 6px; color: var(--fg); font-weight: 500; }
 .side-fly button:hover { background: var(--panel-2); }
-@media (max-width: 899px) { .side-sub, .side-sub.cur, .side-fly { display: none; } .side .has-sub::after { content: none; } }
+@media (max-width: 899px) { .side-sub, .side-sub.cur, .side-fly { display: none; } .side .sub-tog { display: none; } }
 /* Theme "Guild hall" (data-theme="v3"): the look of the V3 preview (v3.html): slate and teal, gold trim, serif headings, hearth glow */
 :root[data-theme="v3"] {
   color-scheme: dark;
@@ -3289,6 +3292,11 @@ document.addEventListener("click", e => {
   const b = e.target.closest("[data-act]");
   if (confirmDel && !(b && b.dataset.act === "del")) { confirmDel = null; render(); }
   if (!b || b.disabled) return;
+  if (b.dataset.act === "subtog") { // the arrow next to a menu section: show or hide its pages, without opening the section
+    const sub = $(`.side-sub[data-top="${b.dataset.top}"]`), on = !sub.classList.contains("open");
+    sub.classList.toggle("open", on); b.closest(".has-sub").classList.toggle("open", on); b.setAttribute("aria-expanded", String(on));
+    document.querySelector(".side-fly").hidden = true; return;
+  }
   const act = b.dataset.act, id = b.dataset.id, p = players.find(x => x.id === id);
   if (act === "cell" && p) save(id, cyclePatch(p, b.dataset.cls));
   else if (act === "prof" && p) save(id, { profs: { [b.dataset.prof]: !p.profs?.[b.dataset.prof] } });
@@ -6812,13 +6820,14 @@ function buildSubNav() {
     const sub = document.createElement("div"); sub.className = "side-sub"; sub.dataset.top = top;
     sub.innerHTML = items.map(b => `<button type="button" data-act="nav" data-nav="${b.dataset.nav}" aria-pressed="false">${esc(b.textContent)}</button>`).join("");
     btn.after(sub); btn.classList.add("has-sub"); btn.dataset.sub = top;
+    btn.insertAdjacentHTML("beforeend", `<span class="sub-tog" data-act="subtog" data-top="${top}" role="button" aria-label="Show the pages of ${esc(btn.textContent)}" aria-expanded="false">›</span>`);
   }
   let hide = 0;
   const close = () => { hide = setTimeout(() => { fly.hidden = true; }, 180); };
   side.addEventListener("mouseover", e => {
     const b = e.target.closest(".has-sub"); if (!b || !matchMedia("(min-width: 900px) and (hover: hover)").matches) return;
     clearTimeout(hide);
-    if (b.getAttribute("aria-pressed") === "true") { fly.hidden = true; return; } // its pages are already listed under it
+    if (b.getAttribute("aria-pressed") === "true" || b.classList.contains("open")) { fly.hidden = true; return; } // its pages are already listed under it
     const sub = side.querySelector(`.side-sub[data-top="${b.dataset.sub}"]`), r = b.getBoundingClientRect();
     fly.innerHTML = `<p>${esc(b.firstChild.textContent)}</p>` + sub.innerHTML; fly.style.top = Math.max(8, r.top - 6) + "px"; fly.style.left = (side.getBoundingClientRect().right + 6) + "px"; fly.hidden = false;
   });
