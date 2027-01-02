@@ -1456,6 +1456,15 @@ select, .add input, .rtools input, .rf select, .rf input { border-radius: var(--
 .gv-eff .w-gv { margin: 6px 0 2px; font-size: 15px; } .gv-eff .w-gs { margin: 0; font-size: 12px; color: var(--muted); }
 @media (prefers-reduced-motion: reduce) { .gv-eff .w-needle { transition: none; } }
 
+/* V4 raid page */
+.rd-top { list-style: none; margin: 0; padding: 0; }
+.rd-top li { padding: 6px 0; border-bottom: 1px solid var(--line); }
+.rd-top b.pct { display: inline-block; min-width: 28px; }
+.rd-nights { list-style: none; margin: 6px 0 0; padding: 0; }
+.rd-nights li { padding: 6px 0; display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; }
+.rd-best { margin-top: 0; }
+.rd-nights a, .rd-prep a { color: var(--fg); }
+
 /* V4 PvP */
 .prk { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 10px 24px; }
 .prk li { display: flex; gap: 12px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line); }
@@ -4478,7 +4487,19 @@ function renderRaid() {
   // deaths: what kills us
   const by = {}; for (const f of pulls) for (const [, , ab] of gDead(f)) by[ab || "Unknown"] = (by[ab || "Unknown"] || 0) + 1;
   const deathHtml = dead ? `<h3 class="sub">What kills us</h3><div class="rdeath">${Object.entries(by).sort((a, b) => b[1] - a[1]).map(([a, n]) => `<span>${esc(a)} · <b>${n}</b></span>`).join("")}</div>` : "";
-  el.innerHTML = back + hero + tiles + bossTab + playerTab + deathHtml + `<h3 class="sub">Raid nights</h3>` + [...logs].reverse().map(r => logCard(r, false)).join("")
+  // V4: best results (top parses and fastest kills of guild members) and the raid nights as a compact list by lockout; a night's detail is its own page
+  const parses = pulls.filter(f => f.kill).flatMap(f => (f.p || []).filter(x => wlGuild(x[0]) && x[5] != null).map(x => ({ n: x[0], spec: x[2], role: x[3], amt: x[4], pct: +x[5], boss: f.name, at: f.at })))
+    .sort((x, y) => y.pct - x.pct).slice(0, 8);
+  const fast = bosses.map(b => ({ b, k: b.pulls.filter(f => f.kill).sort((x, y) => x.d - y.d)[0] })).filter(x => x.k);
+  const best = parses.length || fast.length ? `<h3 class="sub">Best results</h3><div class="ov2 rd-best"><div><h4 class="cc-h4">Top parses</h4>${parses.length ? `<ol class="rd-top">${parses.map(x =>
+      `<li><b class="pct">${Math.round(x.pct)}</b> ${wlWho(x.n)} <span class="cap">${esc(x.spec)}${x.role === "healers" ? " (heal)" : ""} · ${esc(x.boss)} · ${fmtN(Math.round(x.amt))} ${x.role === "healers" ? "HPS" : "DPS"} · ${day(x.at)}</span></li>`).join("")}</ol>` : `<p class="cap">No parses yet.</p>`}</div>
+    <div><h4 class="cc-h4">Fastest kills</h4>${fast.length ? `<ol class="rd-top">${fast.map(x => `<li><b>${mmss(x.k.d)}</b> ${esc(x.b.n)} <span class="cap">${day(x.k.at)}</span></li>`).join("")}</ol>` : `<p class="cap">No kills yet.</p>`}</div></div>` : "";
+  const byLk = {}; for (const r of logs) (byLk[lockoutOf(r.start)] ??= []).push(r);
+  const nights = Object.keys(byLk).sort((a, b) => b - a).map(L => `<div class="lk"><b>Lockout ${+L + 1}</b> <span class="cap">${day(lockoutStart(+L))} – ${day(lockoutStart(+L + 1) - 1)}</span><ul class="rd-nights">${byLk[L].sort((a, b) => b.start - a.start).map(r => {
+      const ks = new Set(r.fights.filter(f => f.kill).map(f => f.enc)), np = r.fights.length, d = new Date(r.start);
+      return `<li><a href="#run/${encodeURIComponent(r.code)}"><b>${day(r.start)}, ${d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}</b></a> <span class="cap">${ks.size} ${plural(ks.size, "kill", "kills", "kills")} · ${np} ${plural(np, "pull", "pulls", "pulls")} · ${Math.round(((+r.end || r.start) - r.start) / 6e4)} min</span> <a class="glink" href="#run/${encodeURIComponent(r.code)}">Night detail →</a></li>`; }).join("")}</ul></div>`).join("");
+  const prep = R.id === "ony" ? `<p class="gnote rd-prep">Who is attuned to Onyxia: <a href="#raidprep">Guild → Preparation</a>.</p>` : `<p class="gnote rd-prep">Gear and enchants before the raid: <a href="#raidprep">Guild → Preparation</a>.</p>`;
+  el.innerHTML = back + hero + tiles + bossTab + best + playerTab + deathHtml + prep + `<h3 class="sub">Raid nights</h3>` + nights
     + `<p class="gnote">From Warcraft Logs (personal logs for now). Guild members only: PUGs are listed on each raid night's own page. Parse: WCL's percentile for the spec on that boss, by DPS, and by HPS for healers.</p>`;
 }
 // Raid detail (#run/<code>): one raid night (one report) in depth, in the style of the old Streamlit "Raid Detail":
@@ -6608,7 +6629,7 @@ function renderHome() {
     : `<p class="empty">${S.got.has("glevels") ? "Nothing happened in the last 30 days." : offline ? "No connection to the database." : "Loading the activity…"}</p>`;
   // raids this lockout: bosses killed per raid (from the logs) and who is saved (took part in a kill)
   const cur = lockoutOf(Date.now()), from = lockoutStart(cur), next = lockoutStart(cur + 1);
-  $("#hm-reset").textContent = Date.now() < RAIDS_AT ? "" : `Lockout ${cur} · resets in ${hmLeft(next)}`;
+  $("#hm-reset").textContent = Date.now() < RAIDS_AT ? "" : `Lockout ${cur + 1} · resets in ${hmLeft(next)}`;
   const rows = RAIDS.map(R => {
     const d = raidData(R.name), bs = d.bosses.map(b => ({ b, k: b.pulls.some(f => f.kill && f.at >= from && f.at < next), tried: b.pulls.some(f => f.at >= from && f.at < next) }));
     const saved = new Set(); for (const b of d.bosses) for (const f of b.pulls) if (f.kill && f.at >= from && f.at < next) for (const x of f.p || []) if (wlGuild(x[0])) saved.add(x[0]);
