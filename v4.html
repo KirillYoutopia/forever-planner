@@ -1415,6 +1415,47 @@ select, .add input, .rtools input, .rf select, .rf input { border-radius: var(--
   .toast { bottom: calc(76px + env(safe-area-inset-bottom, 0px)); }
 }
 
+#kpis { grid-template-columns: repeat(auto-fit, minmax(135px, 1fr)); } /* V4: seven Guild tiles in one row on a laptop */
+/* V4 roster */
+.rcols { margin: 0 0 12px; }
+.rcols summary { cursor: pointer; color: var(--muted); font-size: 13px; font-weight: 600; }
+.rcols .rchips { margin-top: 8px; }
+.rprof { white-space: nowrap; }
+.rprof span { display: inline-flex; flex-direction: column; align-items: center; margin-right: 6px; vertical-align: top; }
+.rprof img { border-radius: 4px; display: block; }
+.rprof small { font-size: 10.5px; color: var(--muted); line-height: 1.2; }
+
+/* V4 Guild: PvE / PvP effort (markup from v3/core.js) */
+.gv-eff { --w-muted: var(--muted); }
+.gv-eff .w-effort { display: grid; grid-template-columns: minmax(0, 1fr) minmax(220px, 280px) minmax(0, 1fr); gap: 16px; align-items: start; }
+@media (max-width: 980px) { .gv-eff .w-effort { grid-template-columns: minmax(0, 1fr); } .gv-eff .w-mid { order: -1; } }
+.gv-eff .w-panel { background: var(--cell); border-radius: var(--radius-md); padding: 14px 16px; min-width: 0; }
+.gv-eff .w-h { margin: 0 0 10px; font-size: 16px; }
+.gv-eff .w-pve .w-h { color: var(--tank); } .gv-eff .w-pvp .w-h { color: var(--horde); }
+.gv-eff .w-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; margin: 0 0 12px; }
+.gv-eff .w-tile { background: var(--panel); border-radius: var(--radius-sm); padding: 8px 10px; min-width: 0; }
+.gv-eff .w-tile span { display: block; font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+.gv-eff .w-tile b { display: block; font-size: 20px; font-variant-numeric: tabular-nums; }
+.gv-eff .w-tile small { display: block; font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gv-eff .w-fig { margin: 0 0 12px; } .gv-eff .w-fig figcaption { font-size: 12px; color: var(--muted); margin: 0 0 4px; }
+.gv-eff .w-chart { width: 100%; height: auto; display: block; }
+.gv-eff .w-ax { stroke: var(--line); } .gv-eff .w-grid { stroke: var(--line); stroke-dasharray: 2 4; }
+.gv-eff .w-tick { fill: var(--muted); font-size: 10px; } .gv-eff .w-hit { fill: transparent; } .gv-eff g:hover .w-hit { fill: var(--track); }
+.gv-eff .w-nodata { fill: var(--line); }
+.gv-eff .w-fine { color: var(--muted); font-size: 12px; margin: 10px 0 0; }
+.gv-eff .w-gauge { margin: 0; text-align: center; }
+.gv-eff .w-gauge figcaption { font-size: 13px; font-weight: 700; color: var(--muted); margin-bottom: 6px; }
+.gv-eff .w-gauge svg { width: 100%; max-width: 260px; display: block; margin: 0 auto; overflow: visible; }
+.gv-eff .w-gauge path { fill: none; stroke-width: 16; }
+.gv-eff .w-g-pve { stroke: var(--tank); } .gv-eff .w-g-pvp { stroke: var(--horde); } .gv-eff .w-g-mid { stroke: var(--accent); }
+.gv-eff .w-gt { stroke: var(--panel); stroke-width: 2; }
+.gv-eff .w-needle { transform-origin: 100px 100px; transition: transform 1.2s cubic-bezier(.2, 1.4, .4, 1); }
+.gv-eff .w-needle path { fill: var(--fg); }
+.gv-eff .w-hub { fill: var(--panel); stroke: var(--fg); stroke-width: 2; }
+.gv-eff .w-gl { fill: var(--muted); font-size: 11px; font-weight: 700; }
+.gv-eff .w-gv { margin: 6px 0 2px; font-size: 15px; } .gv-eff .w-gs { margin: 0; font-size: 12px; color: var(--muted); }
+@media (prefers-reduced-motion: reduce) { .gv-eff .w-needle { transition: none; } }
+
 /* V4 Home */
 .hm { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(280px, 1fr); gap: 28px; align-items: start; }
 .hm[hidden] { display: none; }
@@ -1770,7 +1811,17 @@ select, .add input, .rtools input, .rf select, .rf input { border-radius: var(--
 
   <div class="kpis" id="kpis" data-view="overview" hidden></div>
 
-  <section class="panel off" id="yday" data-view="overview" hidden hidden></section>
+  <section class="panel" aria-labelledby="h-guild" data-view="overview" hidden>
+    <div class="panel-head"><h2 id="h-guild">Roster</h2><span class="cap" id="guild-cap"></span><input id="rsearch" class="rsearch" type="search" maxlength="40" placeholder="Search by name" aria-label="Search by character name" autocomplete="off"></div>
+    <div id="groster"></div>
+  </section>
+
+  <section class="panel off" id="yday" data-view="guild" hidden></section>
+
+  <section class="panel" aria-labelledby="h-eff" data-view="overview" hidden>
+    <div class="panel-head"><h2 id="h-eff">PvE or PvP?</h2><span class="cap">What the guild did, day by day over 30 days; the gauge weighs the last 7</span></div>
+    <div id="g-eff" class="gv-eff"></div>
+  </section>
 
   <section class="panel" aria-labelledby="h-ovp" data-view="overview" hidden>
     <div class="panel-head"><h2 id="h-ovp">Guild overview</h2><span class="cap" id="ov-cap"></span></div>
@@ -1783,10 +1834,6 @@ select, .add input, .rtools input, .rf select, .rf input { border-radius: var(--
     <div class="ov2"><div><h3 class="ovh">Guild size by day</h3><div id="ov-size"></div></div><div><h3 class="ovh">Roster changes</h3><div id="ov-ev"></div></div></div>
   </section>
 
-  <section class="panel" aria-labelledby="h-guild" data-view="overview" hidden>
-    <div class="panel-head"><h2 id="h-guild">Guild</h2><span class="cap" id="guild-cap"></span><input id="rsearch" class="rsearch" type="search" maxlength="40" placeholder="Search by name" aria-label="Search by character name" autocomplete="off"></div>
-    <div id="groster"></div>
-  </section>
 
 
   <section class="panel" aria-labelledby="h-rprep" data-view="raidprep" hidden>
@@ -2036,7 +2083,7 @@ function render() {
   if (editing()) { dirty = true; return; }
   dirty = false;
   // one broken section (bad data) must not blank every section after it
-  for (const f of [renderNote, renderSize, renderComp, renderPoll, renderGrid, renderChars, renderCal, renderSheet, renderCharts, renderProfs, renderSoon, renderGuild, renderPvp, renderDgs, renderDg, renderCmp, renderStreamers, renderStats, renderRecipes, renderAh, renderRaidReady, renderAttune, renderRaidTiles, renderRaidCds, renderOverviewPage, renderRaid, renderRun, renderRaidHall, renderChanges, renderHome, renderYday, renderOrderBadge, notifyCheck, renderMe, renderOnline, renderDr, renderWallet, renderBets, renderFame, syncFame, renderAdmin])
+  for (const f of [renderNote, renderSize, renderComp, renderPoll, renderGrid, renderChars, renderCal, renderSheet, renderCharts, renderProfs, renderSoon, renderGuild, renderPvp, renderDgs, renderDg, renderCmp, renderStreamers, renderStats, renderRecipes, renderAh, renderRaidReady, renderAttune, renderRaidTiles, renderRaidCds, renderOverviewPage, renderRaid, renderRun, renderRaidHall, renderChanges, renderHome, renderGEff, renderYday, renderOrderBadge, notifyCheck, renderMe, renderOnline, renderDr, renderWallet, renderBets, renderFame, syncFame, renderAdmin])
     try { f(); } catch (e) { console.error(f.name, e); }
   $("#new-name").disabled = $("#add-btn").disabled = readOnly || offline || !auth?.admin;
   renderAuth();
@@ -3177,6 +3224,11 @@ document.addEventListener("click", e => {
     applyView();
     scrollTo(0, 0);
   }
+  else if (act === "rcol") { // V4: show or hide a roster column (kept in this browser)
+    const k = b.dataset.k; rHide.has(k) ? rHide.delete(k) : rHide.add(k);
+    try { localStorage.setItem("wf-v4-cols", JSON.stringify([...rHide])); } catch {}
+    const open = !!b.closest("details")?.open; renderGuild(); if (open) $(".rcols")?.setAttribute("open", "");
+  }
   else if (act === "rsort") { // first click: natural direction, second: reversed, third: back to the default order
     const k = b.dataset.k, d0 = R_ASC.includes(k) ? 1 : -1;
     rSort = rSort.k !== k ? { k, dir: d0 } : rSort.dir === d0 ? { k, dir: -d0 } : { k: "", dir: 1 };
@@ -3581,8 +3633,15 @@ let rSort = { k: "", dir: 1 }; // k "": core → twinks → guild, then level
 // Since ~25 Nov 2026 Blizzard sends no item levels: the server takes them from Blizzard's item data, which lacks some new Forever items.
 const R_TIPS = { il: "Average level of the equipped items whose level Blizzard's item data knows (some new Forever items are missing there)",
   gs: "GearScore from the equipped items with a known item level; items without one count as 0, so it can be a little low" };
-const R_COLS = [["name", "Character"], ["cls", "Class"], ["race", "Race"], ["lvl", "Lvl"], ["il", "ilvl"], ["gs", "GS"], ["spec", "Talents"], ["ench", "Enchants"], ["hk", "HK"], ["rank", "Rank"], ["since", "In guild"], ["seen", "Last online"]];
-const R_ASC = ["name", "cls", "race", "spec", "ench", "rank", "seen"]; // these sort ascending on the first click, the rest descending
+const R_COLS = [["name", "Character"], ["cls", "Class"], ["role", "Role"], ["race", "Race"], ["lvl", "Lvl"], ["il", "ilvl"], ["gs", "GS"], ["spec", "Talents"], ["ench", "Enchants"], ["prof", "Professions"],
+  ["hk", "HK"], ["pvp", "PvP rank"], ["rank", "Guild rank"], ["main", "Main / twink"], ["since", "In guild"], ["seen", "Last online"]];
+const R_ASC = ["name", "cls", "role", "race", "spec", "ench", "rank", "main", "seen"];
+const R_ROLE = { tank: "Tank", heal: "Healer", feral: "Feral", dps: "Damage" };
+const R_PROF_ICON = { Alchemy: "trade_alchemy", Blacksmithing: "trade_blacksmithing", Enchanting: "trade_engraving", Engineering: "trade_engineering", // as in v3/core.js
+  Leatherworking: "inv_misc_armorkit_17", Tailoring: "trade_tailoring", Herbalism: "trade_herbalism", Mining: "trade_mining", Skinning: "inv_misc_pelt_wolf_01",
+  "First Aid": "spell_holy_sealofsacrifice", Fishing: "trade_fishing", Cooking: "inv_misc_food_15" };
+let rHide = new Set(["since"]); // columns hidden by this viewer (localStorage wf-v4-cols)
+try { const h = JSON.parse(localStorage.getItem("wf-v4-cols")); if (Array.isArray(h)) rHide = new Set(h); } catch {} // these sort ascending on the first click, the rest descending
 const enchOf = c => { // {n enchanted, of enchantable}; null until a sync has stored enchantments (gender came with it)
   const it = c?.items || {}, sl = Object.keys(it).filter(t => enchantable(t, it[t]));
   return sl.length && (c.gender || sl.some(t => it[t].en)) ? { n: sl.filter(t => it[t].en).length, of: sl.length } : null;
@@ -3597,7 +3656,9 @@ function renderRoster(g, list, core, alt, owner, delta) {
       since: first[m.slug] && last ? dayNum(last.id) - dayNum(first[m.slug]) : null, grp: core.has(m.slug) ? 0 : alt.has(m.slug) ? 1 : 2 };
   });
   const val = { name: r => g.name(r.m.slug), cls: r => BCLS[r.m.cls] || "", race: r => BRACE[r.m.race] || "", lvl: r => +r.m.level, il: r => r.il, gs: r => r.gs,
-    spec: r => specText(r.c?.sp) || null, ench: r => r.e ? r.e.of - r.e.n : null, hk: r => r.hk, rank: r => r.m.rank ?? null, since: r => r.since, seen: r => r.seen };
+    spec: r => specText(r.c?.sp) || null, ench: r => r.e ? r.e.of - r.e.n : null, hk: r => r.hk, rank: r => r.m.rank ?? null, since: r => r.since, seen: r => r.seen,
+    role: r => R_ROLE[roleOf(r.m.slug)] || null, prof: r => { const p = Object.values(r.c?.profs || {}).map(x => +x?.s || 0); return p.length ? Math.max(...p) : null; },
+    pvp: r => +r.c?.pvp?.rank || null, main: r => r.grp < 2 ? r.grp : null };
   const byDefault = (a, b) => a.grp - b.grp || b.m.level - a.m.level || g.name(a.m.slug).localeCompare(g.name(b.m.slug));
   rows.sort(!rSort.k ? byDefault : (a, b) => { // empty values always last
     const x = val[rSort.k](a), y = val[rSort.k](b);
@@ -3607,19 +3668,29 @@ function renderRoster(g, list, core, alt, owner, delta) {
   const ago = d => { const n = Math.floor(d); return n < 1 ? "today" : n === 1 ? "yesterday" : n + " days ago"; };
   const tr = r => {
     const { m, c } = r, cls = CLS[BCLS[m.cls]], d = delta(m), who = owner[m.slug] || (r.grp === 2 ? "guild" : ""), ri = raceIcon(BRACE[m.race]);
+    const profs = Object.entries(c?.profs || {}).filter(([, x]) => +x?.s > 0).sort((x, y) => (PROFS.findIndex(p => p.id === x[0]) - PROFS.findIndex(p => p.id === y[0])));
+    const cell = {
+      cls: `<td>${cls ? cdot(cls) : ""}${esc(BCLS[m.cls] || "?")}</td>`,
+      role: `<td>${esc(R_ROLE[roleOf(m.slug)] || "—")}</td>`,
+      race: `<td>${ri ? `<img class="ri16" src="${ICON(ri)}" alt="" loading="lazy">` : ""}${esc(BRACE[m.race] || "?")}</td>`,
+      lvl: `<td class="num"><b>${+m.level || "—"}</b>${d > 0 ? `<small class="up">+${d} in 7 days</small>` : ""}</td>`,
+      il: `<td class="num">${r.il ?? "—"}</td>`, gs: `<td class="num">${r.gs == null ? "—" : fmtN(r.gs)}</td>`,
+      spec: `<td>${specText(c?.sp) || "—"}${specText(c?.sp2) ? `<small>second: ${specText(c.sp2)}</small>` : ""}</td>`,
+      ench: `<td>${r.e ? `${r.e.n}/${r.e.of}<span class="badge ${r.e.n === r.e.of ? "ok" : "miss"}">${r.e.n === r.e.of ? "Done" : `${r.e.of - r.e.n} missing`}</span>` : "—"}</td>`,
+      prof: `<td class="rprof">${profs.length ? profs.map(([n, x]) => `<span title="${esc(`${n} ${+x.s}${x.max ? " / " + +x.max : ""}`)}">${R_PROF_ICON[n] ? `<img src="${ICON(R_PROF_ICON[n])}" alt="${esc(n)}" width="20" height="20" loading="lazy">` : esc(n)}<small>${+x.s}</small></span>`).join("") : "—"}</td>`,
+      hk: `<td class="num">${r.hk == null ? "—" : fmtN(r.hk)}</td>`,
+      pvp: `<td class="num">${+c?.pvp?.rank || "—"}</td>`,
+      rank: `<td class="num">${m.rank == null ? "—" : +m.rank === 0 ? "Guild Master" : +m.rank}</td>`,
+      main: `<td>${r.grp === 0 ? "Main" : r.grp === 1 ? "Twink" : "—"}</td>`,
+      since: `<td class="num">${r.since == null ? "—" : `${r.since} days`}</td>`,
+      seen: `<td class="${r.seen != null && r.seen >= IDLE_DAYS ? "idle" : ""}">${r.seen == null ? "—" : ago(r.seen)}</td>` };
     return `<tr data-g="${esc(m.slug)}"><th scope="row" class="rn" style="--c:${cls ? cls.color : "var(--fg)"}">${c ? `<button type="button" class="glink" data-act="gchar" data-id="${esc(m.slug)}">${esc(g.name(m.slug))}</button>` : esc(g.name(m.slug))}<small>${esc(who)}</small></th>
-      <td>${cls ? cdot(cls) : ""}${esc(BCLS[m.cls] || "?")}</td>
-      <td>${ri ? `<img class="ri16" src="${ICON(ri)}" alt="" loading="lazy">` : ""}${esc(BRACE[m.race] || "?")}</td>
-      <td class="num"><b>${+m.level || "—"}</b>${d > 0 ? `<small class="up">+${d} in 7 days</small>` : ""}</td>
-      <td class="num">${r.il ?? "—"}</td><td class="num">${r.gs == null ? "—" : fmtN(r.gs)}</td>
-      <td>${specText(c?.sp) || "—"}${specText(c?.sp2) ? `<small>second: ${specText(c.sp2)}</small>` : ""}</td>
-      <td>${r.e ? `${r.e.n}/${r.e.of}<span class="badge ${r.e.n === r.e.of ? "ok" : "miss"}">${r.e.n === r.e.of ? "Done" : `${r.e.of - r.e.n} missing`}</span>` : "—"}</td>
-      <td class="num">${r.hk == null ? "—" : fmtN(r.hk)}</td><td class="num">${m.rank == null ? "—" : +m.rank === 0 ? "Guild Master" : +m.rank}</td>
-      <td class="num">${r.since == null ? "—" : `${r.since} days`}</td>
-      <td class="${r.seen != null && r.seen >= IDLE_DAYS ? "idle" : ""}">${r.seen == null ? "—" : ago(r.seen)}</td></tr>`;
+      ${R_COLS.slice(1).filter(([k]) => !rHide.has(k)).map(([k]) => cell[k]).join("")}</tr>`;
   };
+  const cols = R_COLS.filter(([k]) => k === "name" || !rHide.has(k));
+  const picker = `<details class="rcols"><summary>Columns</summary><div class="rchips sm">${R_COLS.slice(1).map(([k, t]) => `<button type="button" class="rchip" data-act="rcol" data-k="${k}" aria-pressed="${!rHide.has(k)}">${t}</button>`).join("")}</div></details>`;
   $("#groster").innerHTML = (ovOn() || q ? `<p class="ovnote">Showing ${rows.length} of ${list.length}.${ovOn() ? ` <button type="button" class="glink" data-act="ovclr">Clear filters</button>` : ""}</p>` : "")
-    + (rows.length ? `<div class="scroll"><table class="rtab"><thead><tr>${R_COLS.map(([k, t]) => `<th scope="col"${R_TIPS[k] ? ` title="${R_TIPS[k]}"` : ""}${rSort.k === k ? ` aria-sort="${rSort.dir > 0 ? "ascending" : "descending"}"` : ""}><button type="button" data-act="rsort" data-k="${k}">${t}${rSort.k === k ? (rSort.dir > 0 ? " ↑" : " ↓") : ""}</button></th>`).join("")}</tr></thead>
+    + picker + (rows.length ? `<div class="scroll"><table class="rtab"><thead><tr>${cols.map(([k, t]) => `<th scope="col"${R_TIPS[k] ? ` title="${R_TIPS[k]}"` : ""}${rSort.k === k ? ` aria-sort="${rSort.dir > 0 ? "ascending" : "descending"}"` : ""}><button type="button" data-act="rsort" data-k="${k}">${t}${rSort.k === k ? (rSort.dir > 0 ? " ↑" : " ↓") : ""}</button></th>`).join("")}</tr></thead>
       <tbody>${rows.map(tr).join("")}</tbody></table></div>` : `<p class="empty">No one matches the filter.</p>`)
     + `<p class="gnote">Blizzard API data, updated hourly; the level changes after the character logs out. Click a header to sort, again to reverse, a third time to restore the usual order. “In guild”: days by our snapshots (since ${g.days[0] ? dayShort(g.days[0].id) : "—"}). Rank: the guild rank number; the API gives no rank names.${ovAll ? "" : ` Characters below level ${G_MIN} are hidden by the “${G_MIN}+” switch above.`}</p>`;
 }
@@ -3747,7 +3818,7 @@ function renderOverview(g) {
   const chips = [["cls", ovF.cls], ["race", ovF.race], ["lvl", ovF.lvl !== "" ? levels[+ovF.lvl]?.label : ""], ["sex", sexes.find(x => x.v === ovF.sex)?.label], ["role", roles.find(x => x.v === ovF.role)?.label]].filter(x => x[1]);
   $("#ov-bar").innerHTML = `<div class="seg" role="group" aria-label="Activity">${[["", "All"], ...Object.entries(ACT).map(([k, [t]]) => [k, t])].map(([k, t]) => `<button type="button" data-act="ovact" data-v="${k}" aria-pressed="${ovF.act === k}">${t}</button>`).join("")}</div>`
     + chips.map(([k, t]) => `<button type="button" class="ovchip" data-act="ovpick" data-k="${k}" data-v="${esc(String(ovF[k]))}" aria-label="Remove filter ${esc(t)}">${esc(t)} ✕</button>`).join("")
-    + (ovOn() ? `<button type="button" class="glink" data-act="ovclr">Clear filters</button>` : `<span class="gnote">Click a bar to filter the roster below</span>`);
+    + (ovOn() ? `<button type="button" class="glink" data-act="ovclr">Clear filters</button>` : `<span class="gnote">Click a bar to filter the roster table above</span>`);
   // size per day and membership changes from consecutive snapshots
   const days = g.days, ev = [];
   for (let i = 1; i < days.length; i++) {
@@ -3780,11 +3851,19 @@ function renderKpis(g, up, core) {
   const cl = up.filter(m => core.has(m.slug)), avg = cl.length ? cl.reduce((a, m) => a + m.level, 0) / cl.length : 0;
   const day = last ? dayShort(last.id) : "", act = up.filter(m => seenDays(m.slug) != null && seenDays(m.slug) < IDLE_DAYS).length;
   const tile = (t, v, s) => `<div class="kpi"><span>${t}</span><b>${v}</b><small>${s}</small></div>`;
-  $("#kpis").innerHTML = tile(`In guild, ${G_MIN}+`, up.length, `of ${Object.keys(g.mem).length} members`)
-    + tile("Core average level", cl.length ? avg.toFixed(1) : "—", cl.length ? `${cl.length} ${plural(cl.length, "character", "characters", "characters")}` : "no mains chosen")
-    + tile(`Active in ${IDLE_DAYS} days`, `${act} / ${up.length}`, `logged in, characters ${G_MIN}+`)
-    + tile("Levels in a day", sum ? `+${sum}` : "—", prev ? day : "needs two days of history")
-    + tile("Leader of the day", lead ? esc(g.name(lead)) : "—", lead ? `+${gain[lead]} ${plural(gain[lead], "level", "levels", "levels")} · ${day}` : "no one has levelled yet");
+  // V4 Guild tiles: levels of everyone 10+, gear of the mains (the characters the players picked as main), guild-wide counters
+  const lvAvg = up.length ? up.reduce((a, m) => a + m.level, 0) / up.length : 0, n60 = up.filter(m => m.level >= 60).length;
+  const mains = [...core].filter(sl => gchars[sl]?.items), avgOf = f => { const v = mains.map(f).filter(x => x > 0); return v.length ? Math.round(v.reduce((a, x) => a + x, 0) / v.length) : null; };
+  const il = avgOf(sl => +gchars[sl].ilvl), gs = avgOf(sl => gearScore(gchars[sl], +g.mem[sl]?.cls));
+  const sumOf = f => Object.keys(g.mem).reduce((a, sl) => a + (f(gchars[sl]) || 0), 0);
+  const quests = sumOf(c => +c?.q?.done), kills = sumOf(c => astOf(c, "Total kills")), hk = sumOf(c => +c?.pvp?.hk);
+  $("#kpis").innerHTML = tile("Level 60", `${n60} <small class="cap">of ${up.length}</small>`, `characters ${G_MIN}+`)
+    + tile("Average level", up.length ? lvAvg.toFixed(1) : "—", `characters ${G_MIN}+`)
+    + tile("Mains: item level", il ?? "—", mains.length ? `average of ${mains.length} ${plural(mains.length, "main", "mains", "mains")}` : "no mains chosen")
+    + tile("Mains: GearScore", gs == null ? "—" : fmtN(gs), mains.length ? `average of ${mains.length} ${plural(mains.length, "main", "mains", "mains")}` : "no mains chosen")
+    + tile("Quests completed", fmtN(quests), "whole guild")
+    + tile("Creatures killed", fmtN(kills), "whole guild, the game's “Total kills”")
+    + tile("Honorable kills", fmtN(hk), "whole guild");
 }
 // Guild professions as 0–300 bars, by profession or by character. Order of characters: mains → twinks → rest, then skill.
 let gpMode = "prof"; // prof | who
@@ -6443,7 +6522,13 @@ function renderHome() {
   $("#hm-news").innerHTML = items.length ? `<ol class="hm-news">${items.map(([t, link, ts, kind]) => `<li${kind === "blue" ? ` class="blue"` : ""}><a href="${esc(link)}" target="_blank" rel="noopener noreferrer">${esc(t)}</a><small>${kind === "blue" ? "Blue post" : "Wowhead"}${ts ? " · " + esc(V3.ago(+ts)) : ""}</small></li>`).join("")}</ol>`
     : `<p class="empty">${got.has("news") ? "No news yet." : "Loading…"}</p>`;
 }
-window.V3?.on(() => { if (view === "home") renderLater(); });
+window.V3?.on(() => { if (view === "home" || view === "overview") renderLater(); });
+let effDrawn = "";
+function renderGEff() { // Guild → Overview: PvE block | PvE-or-PvP gauge | PvP block, from v3/core.js
+  const el = $("#g-eff"); if (!el || view !== "overview" || !window.V3) return;
+  const key = V3.version + "|" + V3.parisDay(); if (key === effDrawn) return; effDrawn = key;
+  el.innerHTML = V3.S.got.has("glevels") ? V3.effortSection() : `<p class="empty">Loading…</p>`;
+}
 setInterval(() => { if (view === "home" && !document.hidden) renderHome(); }, 60e3); // countdown and "… ago"
 
 /* ---------- boot ---------- */
