@@ -3244,6 +3244,7 @@ document.addEventListener("click", e => {
     applyView();
     scrollTo(0, 0);
   }
+  else if (act === "newssrc") { newsSrc = b.dataset.k || ""; renderNews(); }
   else if (act === "rcol") { // V4: show or hide a roster column (kept in this browser)
     const k = b.dataset.k; rHide.has(k) ? rHide.delete(k) : rHide.add(k);
     try { localStorage.setItem("wf-v4-cols", JSON.stringify([...rHide])); } catch {}
@@ -3646,8 +3647,15 @@ function renderNews() {
     const list = items.filter(x => ok(x) && x[3] === kind);
     return `<div><h3 class="ovh">${title}</h3>${list.length ? `<div class="${cls}">${list.map(card).join("")}</div>` : `<p class="gnote">Nothing yet.</p>`}</div>`;
   };
-  el.innerHTML = `<div class="ov2 news2">${col("news", "Wowhead news", "ncards")}${col("blue", "Blue posts", "nblue")}</div>`;
+  // V4: one list, newest first, the last 30 days (older stored items only when that would be nearly empty), filtered by source
+  const ok30 = items.filter(ok), recent = ok30.filter(x => +x[2] > Date.now() - 30 * 864e5), pool = (recent.length >= 5 ? recent : ok30).sort((a, b) => (+b[2] || 0) - (+a[2] || 0));
+  const SRC = [["", "All"], ["blue", "Blizzard (blue posts)"], ["news", "Wowhead"]], list = pool.filter(x => !newsSrc || x[3] === newsSrc);
+  const chips = `<div class="rchips" role="group" aria-label="Source">${SRC.map(([k, t]) => `<button type="button" data-act="newssrc" data-k="${k}" aria-pressed="${newsSrc === k}">${t} <small>${k ? pool.filter(x => x[3] === k).length : pool.length}</small></button>`).join("")}</div>`;
+  const newest = Math.max(0, ...ok30.map(x => +x[2] || 0));
+  el.innerHTML = chips + (list.length ? `<div class="ncards nall">${list.map(card).join("")}</div>` : `<p class="empty">Nothing from this source.</p>`)
+    + `<p class="gnote">${recent.length >= 5 ? "The last 30 days" : "Everything stored (the sources posted little in the last 30 days)"}. Newest item: ${when(newest) || "—"}. Blue posts are Blizzard's own posts and are marked in blue. Official Blizzard news articles are not included yet.</p>`;
 }
+let newsSrc = "";
 // Full roster as a table, like the old TBC dashboard: the overview filters and the 10+/all switch apply, headers sort, the box above searches by name.
 let rSort = { k: "", dir: 1 }; // k "": core → twinks → guild, then level
 // Since ~25 Nov 2026 Blizzard sends no item levels: the server takes them from Blizzard's item data, which lacks some new Forever items.
