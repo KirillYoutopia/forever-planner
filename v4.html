@@ -1981,6 +1981,10 @@ select, .add input, .rtools input, .rf select, .rf input { border-radius: var(--
   </section>
 
   <div class="adm-page" id="adm" data-view="admin" hidden></div>
+  <section class="panel" aria-labelledby="h-visits" data-view="admin" hidden>
+    <div class="panel-head"><h2 id="h-visits">Site visits</h2><span class="cap">V4 page only · counters per day, page and device, no personal data</span></div>
+    <div id="visits"></div>
+  </section>
   <div id="chg" data-view="changes" hidden></div>
 </div>
 <footer class="foot" id="auth-foot"></footer>
@@ -2103,7 +2107,7 @@ function render() {
   if (editing()) { dirty = true; return; }
   dirty = false;
   // one broken section (bad data) must not blank every section after it
-  for (const f of [renderNote, renderSize, renderComp, renderPoll, renderGrid, renderChars, renderCal, renderSheet, renderCharts, renderProfs, renderSoon, renderGuild, renderPvp, renderDgs, renderDg, renderCmp, renderStreamers, renderStats, renderRecipes, renderAh, renderRaidReady, renderAttune, renderRaidTiles, renderRaidCds, renderOverviewPage, renderRaid, renderRun, renderRaidHall, renderChanges, renderHome, renderGEff, renderPvpV4, renderYday, renderOrderBadge, notifyCheck, renderMe, renderOnline, renderDr, renderWallet, renderBets, renderFame, syncFame, renderAdmin])
+  for (const f of [renderNote, renderSize, renderComp, renderPoll, renderGrid, renderChars, renderCal, renderSheet, renderCharts, renderProfs, renderSoon, renderGuild, renderPvp, renderDgs, renderDg, renderCmp, renderStreamers, renderStats, renderRecipes, renderAh, renderRaidReady, renderAttune, renderRaidTiles, renderRaidCds, renderOverviewPage, renderRaid, renderRun, renderRaidHall, renderChanges, renderHome, renderGEff, renderPvpV4, renderVisits, renderYday, renderOrderBadge, notifyCheck, renderMe, renderOnline, renderDr, renderWallet, renderBets, renderFame, syncFame, renderAdmin])
     try { f(); } catch (e) { console.error(f.name, e); }
   $("#new-name").disabled = $("#add-btn").disabled = readOnly || offline || !auth?.admin;
   renderAuth();
@@ -3244,6 +3248,7 @@ document.addEventListener("click", e => {
     applyView();
     scrollTo(0, 0);
   }
+  else if (act === "visitsreload") { visits = null; visitsErr = ""; loadVisits(); }
   else if (act === "newssrc") { newsSrc = b.dataset.k || ""; renderNews(); }
   else if (act === "rcol") { // V4: show or hide a roster column (kept in this browser)
     const k = b.dataset.k; rHide.has(k) ? rHide.delete(k) : rHide.add(k);
@@ -6400,7 +6405,7 @@ function wantLazy() { // big collections, fetched when a page that uses them ope
 // pages without their own menu item, by the item that holds them (merged pages are tabs: .vtabs)
 const NAV_TOP = { news: "home", guild: "overview", raidprep: "overview", fame: "overview", stats: "overview", calendar: "overview", streamers: "char", cmp: "char", raid: "raids", run: "raids", dungeons: "raids", dungeon: "raids", bets: "tavern", soon: "admin", plan: "admin" };
 function applyView() {
-  wantLazy();
+  wantLazy(); trackView();
   document.querySelectorAll("[data-view]").forEach(el => { el.hidden = !el.dataset.view.split(" ").includes(view); });
   const top = NAV_TOP[view] || view; // the menu item that holds this page
   document.querySelectorAll(".side [data-nav], .tabbar [data-nav]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.nav === top)));
@@ -6502,6 +6507,38 @@ function setLaunchNote() {
 }
 
 
+
+
+/* ---------- V4 visit statistics (site_view / site_views_get in supabase.sql) ---------- */
+// One counter call per page opened: the view name, phone or desktop, and whether this browser opened the site for the first time today.
+let visitLast = "", visits = null, visitsErr = "", visitsAt = 0;
+function trackView() {
+  if (!dbRef?.call || !VIEWS.includes(view) || view === visitLast) return;
+  visitLast = view;
+  const today = localKey(); let fresh = false;
+  try { fresh = localStorage.getItem("wf-v4-visit") !== today; if (fresh) localStorage.setItem("wf-v4-visit", today); } catch {}
+  dbRef.call("site_view", { p_page: view, p_device: matchMedia("(max-width: 899px)").matches ? "phone" : "desktop", p_new: fresh }).catch(() => {}); // until the SQL is applied this simply fails
+}
+async function loadVisits() {
+  visitsAt = Date.now();
+  try { visits = await dbRef.call("site_views_get", { p_token: auth.token, p_days: 30 }) || []; visitsErr = ""; }
+  catch (e) { visits = null; visitsErr = /site_views_get|function/.test(e.message || "") ? "The visit counter isn't set up in the database yet (site_view / site_views_get in supabase.sql)." : "Couldn't load the visits."; }
+  renderVisits();
+}
+function renderVisits() {
+  const el = $("#visits"); if (!el || view !== "admin") return;
+  if (!auth?.admin) { el.innerHTML = `<p class="empty">Admins only.</p>`; return; }
+  if (!visits && !visitsErr) { if (dbRef && Date.now() - visitsAt > 6e4) loadVisits(); el.innerHTML = `<p class="empty">Loading…</p>`; return; }
+  if (visitsErr) { el.innerHTML = `<p class="empty">${esc(visitsErr)}</p>`; return; }
+  const sum = (f, k) => visits.filter(f).reduce((a, r) => a + (+r[k] || 0), 0);
+  const pages = [...new Set(visits.map(r => r[1]))].sort((a, b) => sum(r => r[1] === b, 3) - sum(r => r[1] === a, 3));
+  const days = [...new Set(visits.map(r => r[0]))].sort().reverse();
+  const tot = sum(() => true, 3), ph = sum(r => r[2] === "phone", 3);
+  el.innerHTML = `<div class="gtiles">${[["Page views, 30 days", fmtN(tot)], ["Browsers a day, average", days.length ? (sum(() => true, 4) / days.length).toFixed(1) : "—"], ["On phones", tot ? Math.round(ph / tot * 100) + "%" : "—"], ["Days counted", days.length]].map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join("")}</div>
+    <div class="ov2"><div><h3 class="sub">By page</h3><div class="scroll"><table class="ptab"><thead><tr><th>Page</th><th>Views</th><th>Desktop</th><th>Phone</th></tr></thead><tbody>${pages.map(p => `<tr><td>${esc(p)}</td><td class="hk">${fmtN(sum(r => r[1] === p, 3))}</td><td class="hk">${fmtN(sum(r => r[1] === p && r[2] === "desktop", 3))}</td><td class="hk">${fmtN(sum(r => r[1] === p && r[2] === "phone", 3))}</td></tr>`).join("")}</tbody></table></div></div>
+    <div><h3 class="sub">By day</h3><div class="scroll"><table class="ptab"><thead><tr><th>Day</th><th>Views</th><th>Browsers</th></tr></thead><tbody>${days.map(d => `<tr><td>${esc(d)}</td><td class="hk">${fmtN(sum(r => r[0] === d, 3))}</td><td class="hk">${fmtN(sum(r => r[0] === d, 4))}</td></tr>`).join("")}</tbody></table></div></div></div>
+    <p class="gnote">A browser counts once a day, at its first page. Bots and blocked storage can make the numbers a little off. <button type="button" class="glink" data-act="visitsreload">Refresh</button></p>`;
+}
 
 /* ---------- V4 PvP: honor ranks, battleground win rates, best of the week ---------- */
 const RANK_H = { 1: "Scout", 2: "Grunt", 3: "Sergeant", 4: "Senior Sergeant", 5: "First Sergeant", 6: "Stone Guard", 7: "Blood Guard", 8: "Legionnaire",
@@ -6606,7 +6643,7 @@ async function boot() {
   render();
   const db = await window.V3_HOST.db;
   if (!db) { offline = true; loaded = true; render(); return; }
-  dbRef = db; wantLazy(); setTimeout(ahAlertPoll, 15e3);
+  dbRef = db; wantLazy(); trackView(); setTimeout(ahAlertPoll, 15e3);
   writeCheck = true;
   presence = db.presence(list => { online = list; window.V3_HOST.onOnline?.(list); renderLater(); });
   restoreLogin();
