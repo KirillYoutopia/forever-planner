@@ -1414,6 +1414,43 @@ select, .add input, .rtools input, .rf select, .rf input { border-radius: var(--
   .foot.out { bottom: calc(66px + env(safe-area-inset-bottom, 0px)); }
   .toast { bottom: calc(76px + env(safe-area-inset-bottom, 0px)); }
 }
+
+/* V4 Home */
+.hm { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(280px, 1fr); gap: 28px; align-items: start; }
+.hm[hidden] { display: none; }
+.hm-side { display: flex; flex-direction: column; gap: 28px; min-width: 0; }
+@media (max-width: 899px) { .hm { grid-template-columns: minmax(0, 1fr); gap: 20px; } .hm-side { gap: 20px; } }
+.hm-bigs, .hm-evs, .hm-news { list-style: none; margin: 0 0 18px; padding: 0; }
+.hm-bigs { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr)); gap: 12px; }
+.hm-big { display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; background: var(--cell); border-radius: var(--radius-md); border-left: 3px solid var(--accent); }
+.hm-big p { margin: 0; }
+.hm-big small, .hm-ev small, .hm-news small { color: var(--muted); font-size: 12px; }
+.hm-t { font-weight: 600; line-height: 1.35; }
+.hm-t a, .hm-news a { color: var(--fg); text-decoration: none; }
+.hm-t a:hover, .hm-news a:hover { text-decoration: underline; }
+.hm-s { color: var(--muted); font-weight: 400; font-size: 13px; }
+.hm-big .hm-s { margin-top: 2px; }
+.hm-ico { flex: none; border-radius: 6px; box-shadow: 0 0 0 2px var(--cc, var(--line)); background: var(--track); display: inline-block; width: 24px; height: 24px; }
+.hm-big .hm-ico { width: 40px; height: 40px; }
+.hm-ev { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 7px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+.hm-ev:last-child { border-bottom: 0; }
+.hm-ev .hm-t { font-weight: 500; }
+@media (max-width: 599px) { .hm-big:nth-child(n+4) { display: none; } } /* phones: three highlights, then the feed */
+@media (max-width: 599px) { .hm-ev { grid-template-columns: 24px minmax(0, 1fr); } .hm-ev small { grid-column: 2; } }
+.hm-raid { padding: 10px 0; border-bottom: 1px solid var(--line); }
+.hm-raid:first-child { padding-top: 0; }
+.hm-rh { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 6px; }
+.hm-rh a { color: var(--fg); text-decoration: none; }
+.hm-raid .wl-pulls { margin-top: 8px; }
+.hm-saved { margin: 8px 0 0; }
+.hm-lab { margin: 0 0 8px; font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+.hm-lab ~ .hm-lab { margin-top: 16px; }
+.hm-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.hm-chips .glink { font: inherit; font-size: 13px; }
+.hm-news li { display: flex; flex-direction: column; gap: 2px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.hm-news li:last-child { border-bottom: 0; }
+.hm-news a { font-weight: 600; line-height: 1.35; }
+.hm-news li.blue a { color: var(--tank); }
 </style>
 
 </head>
@@ -1455,6 +1492,19 @@ select, .add input, .rtools input, .rf select, .rf input { border-radius: var(--
   <nav class="vtabs" data-view="admin soon plan" aria-label="Admin pages"><button type="button" data-act="nav" data-nav="admin">Admin</button><button type="button" data-act="nav" data-nav="soon">Coming up</button><button type="button" class="old" data-act="nav" data-nav="plan">Old planning</button></nav>
   <div id="note"></div>
 
+  <div class="hm" data-view="home">
+    <section class="panel hm-act" aria-labelledby="h-hm-act">
+      <div class="panel-head"><h2 id="h-hm-act">Activity</h2><span class="cap" id="hm-act-cap"></span></div>
+      <div id="hm-big"></div>
+      <div id="hm-feed"></div>
+    </section>
+    <div class="hm-side">
+      <section class="panel" aria-labelledby="h-hm-raid"><div class="panel-head"><h2 id="h-hm-raid">Raids this lockout</h2><span class="cap" id="hm-reset"></span></div><div id="hm-raid"></div></section>
+      <section class="panel" aria-labelledby="h-hm-on"><div class="panel-head"><h2 id="h-hm-on">Who's around</h2></div><div id="hm-on"></div></section>
+      <section class="panel" aria-labelledby="h-hm-news"><div class="panel-head"><h2 id="h-hm-news">WoW news</h2><a class="glink" href="#news">All news →</a></div><div id="hm-news"></div></section>
+    </div>
+  </div>
+
   <section class="panel" aria-labelledby="h-news" data-view="news" hidden>
     <div class="panel-head"><h2 id="h-news">WoW Forever news</h2><span class="cap">Blizzard blue posts and Wowhead news, updated every 30 minutes. Links open on Wowhead</span></div>
     <div id="news-list"></div>
@@ -1492,22 +1542,6 @@ select, .add input, .rtools input, .rf select, .rf input { border-radius: var(--
       </div>
     </div>
     <div id="ah-list"></div>
-  </section>
-
-  <div class="kpis" id="kpis" data-view="home"></div>
-
-  <section class="panel off" id="yday" data-view="home" hidden></section>
-
-  <section class="panel" aria-labelledby="h-ov" data-view="home">
-    <div class="panel-head"><h2 id="h-ov">Guild roster</h2><div class="seg" role="group" aria-label="Who to count in classes and races" id="ov-f"></div></div>
-    <div class="ovbar" id="ov-bar"></div>
-    <div class="ovg" id="ovg"></div>
-    <div class="ov2"><div><h3 class="ovh">Guild size by day</h3><div id="ov-size"></div></div><div><h3 class="ovh">Roster changes</h3><div id="ov-ev"></div></div></div>
-  </section>
-
-  <section class="panel" aria-labelledby="h-guild" data-view="home">
-    <div class="panel-head"><h2 id="h-guild">Guild</h2><span class="cap" id="guild-cap"></span><input id="rsearch" class="rsearch" type="search" maxlength="40" placeholder="Search by name" aria-label="Search by character name" autocomplete="off"></div>
-    <div id="groster"></div>
   </section>
 
   <section class="band" aria-label="Countdown and roadmap" data-view="soon" hidden>
@@ -1734,10 +1768,26 @@ select, .add input, .rtools input, .rf select, .rf input { border-radius: var(--
     <p class="gnote">Art for Onyxia's Lair and Hyjal Summit: Blizzard. Barrow Deeps, the new Forever raid: a screenshot from Wowhead's raid overview.</p>
   </section>
 
+  <div class="kpis" id="kpis" data-view="overview" hidden></div>
+
+  <section class="panel off" id="yday" data-view="overview" hidden hidden></section>
+
   <section class="panel" aria-labelledby="h-ovp" data-view="overview" hidden>
     <div class="panel-head"><h2 id="h-ovp">Guild overview</h2><span class="cap" id="ov-cap"></span></div>
     <div id="ov-box"></div>
   </section>
+  <section class="panel" aria-labelledby="h-ov" data-view="overview" hidden>
+    <div class="panel-head"><h2 id="h-ov">Guild roster</h2><div class="seg" role="group" aria-label="Who to count in classes and races" id="ov-f"></div></div>
+    <div class="ovbar" id="ov-bar"></div>
+    <div class="ovg" id="ovg"></div>
+    <div class="ov2"><div><h3 class="ovh">Guild size by day</h3><div id="ov-size"></div></div><div><h3 class="ovh">Roster changes</h3><div id="ov-ev"></div></div></div>
+  </section>
+
+  <section class="panel" aria-labelledby="h-guild" data-view="overview" hidden>
+    <div class="panel-head"><h2 id="h-guild">Guild</h2><span class="cap" id="guild-cap"></span><input id="rsearch" class="rsearch" type="search" maxlength="40" placeholder="Search by name" aria-label="Search by character name" autocomplete="off"></div>
+    <div id="groster"></div>
+  </section>
+
 
   <section class="panel" aria-labelledby="h-rprep" data-view="raidprep" hidden>
     <div class="panel-head"><h2 id="h-rprep">Raid preparation</h2><span class="cap">Attunements, levels, gear</span></div>
@@ -1879,6 +1929,8 @@ select, .add input, .rtools input, .rf select, .rf input { border-radius: var(--
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.min.js"></script>
 <script src="config.js"></script>
 <script src="store.js"></script>
+<script>window.V3_HOST = { db: window.WFStore.db() }; // v3/core.js (the activity feed) reads through this page's connection</script>
+<script src="v3/core.js"></script>
 <script>
 const CLASSES = [
   { id: "Druid",   color: "#ff7d0a", roles: ["tank", "healer", "dps"] },
@@ -1984,7 +2036,7 @@ function render() {
   if (editing()) { dirty = true; return; }
   dirty = false;
   // one broken section (bad data) must not blank every section after it
-  for (const f of [renderNote, renderSize, renderComp, renderPoll, renderGrid, renderChars, renderCal, renderSheet, renderCharts, renderProfs, renderSoon, renderGuild, renderPvp, renderDgs, renderDg, renderCmp, renderStreamers, renderStats, renderRecipes, renderAh, renderRaidReady, renderAttune, renderRaidTiles, renderRaidCds, renderOverviewPage, renderRaid, renderRun, renderRaidHall, renderChanges, renderYday, renderOrderBadge, notifyCheck, renderMe, renderOnline, renderDr, renderWallet, renderBets, renderFame, syncFame, renderAdmin])
+  for (const f of [renderNote, renderSize, renderComp, renderPoll, renderGrid, renderChars, renderCal, renderSheet, renderCharts, renderProfs, renderSoon, renderGuild, renderPvp, renderDgs, renderDg, renderCmp, renderStreamers, renderStats, renderRecipes, renderAh, renderRaidReady, renderAttune, renderRaidTiles, renderRaidCds, renderOverviewPage, renderRaid, renderRun, renderRaidHall, renderChanges, renderHome, renderYday, renderOrderBadge, notifyCheck, renderMe, renderOnline, renderDr, renderWallet, renderBets, renderFame, syncFame, renderAdmin])
     try { f(); } catch (e) { console.error(f.name, e); }
   $("#new-name").disabled = $("#add-btn").disabled = readOnly || offline || !auth?.admin;
   renderAuth();
@@ -6235,7 +6287,7 @@ function wantLazy() { // big collections, fetched when a page that uses them ope
   if (["recipes", "char", "cmp", "ah"].includes(view)) dbRef?.want?.("gcat");
   if (view === "char" || view === "cmp") dbRef?.want?.("gtalents");
   if (["char", "cmp", "streamers"].includes(view)) dbRef?.want?.("wchars");
-  if (["raids", "raid", "run", "fame", "changes", "char", "overview"].includes(view)) dbRef?.want?.("wlogs");
+  if (["home", "raids", "raid", "run", "fame", "changes", "char", "overview"].includes(view)) dbRef?.want?.("wlogs");
 }
 // pages without their own menu item, by the item that holds them (merged pages are tabs: .vtabs)
 const NAV_TOP = { news: "home", guild: "overview", raidprep: "overview", fame: "overview", stats: "overview", calendar: "overview", streamers: "char", cmp: "char", raid: "raids", run: "raids", dungeons: "raids", dungeon: "raids", bets: "tavern", soon: "admin", plan: "admin" };
@@ -6341,14 +6393,67 @@ function setLaunchNote() {
   if (Date.now() < RAIDS_AT) $("#rd-sub").textContent = $("#cd-launch-sub").textContent; // after the opening tick() shows the reset there
 }
 
+
+/* ---------- V4 Home: activity, raids this lockout, who's around, news ---------- */
+// The activity events come from v3/core.js (window.V3.feed(): daily snapshots, achievements, raid logs, the server's event log).
+let hmDrawn = "";
+const hmLeft = t => { const ms = Math.max(0, t - Date.now()), d = Math.floor(ms / 864e5), h = Math.floor(ms / 36e5) % 24, m = Math.floor(ms / 6e4) % 60; return d ? `${d}d ${h}h` : `${h}h ${m}m`; };
+const hmHref = h => String(h || "").replace(/^\.\/#/, "#"); // core.js links to the old page ("./#…"); here they stay on v4.html
+function hmEvent(e, big) {
+  const ico = bimg(e.icon) ? `<img class="hm-ico" src="${esc(bimg(e.icon))}" alt="" width="${big ? 40 : 24}" height="${big ? 40 : 24}" loading="lazy" style="--cc:${e.slug ? V3.colOf(e.slug) : "var(--accent)"}">` : `<i class="hm-ico"></i>`;
+  const when = `${e.day === V3.parisDay() ? "Today" : V3.dayLabel(e.day)}${e.timed ? ", " + V3.hm(e.t) : ""}`;
+  const link = e.href ? hmHref(e.href) : e.slug && gchars[e.slug] ? "#char/" + encodeURIComponent(e.slug) : "";
+  const title = link ? `<a href="${esc(link)}">${e.title}</a>` : e.title; // title/sub are built as escaped HTML in core.js
+  return big ? `<li class="hm-big k-${esc(e.kind)}">${ico}<div><p class="hm-t">${title}</p>${e.sub ? `<p class="hm-s">${e.sub}</p>` : ""}<small>${esc(when)}</small></div></li>`
+    : `<li class="hm-ev">${ico}<span class="hm-t">${title}${e.sub ? ` <span class="hm-s">${e.sub}</span>` : ""}</span><small>${esc(when)}</small></li>`;
+}
+function renderHome() {
+  if (view !== "home" || !window.V3) return;
+  const S = V3.S, key = [V3.version, wlogs.length, online.length, news?.at || 0, V3.parisDay(), Math.floor(Date.now() / 6e4)].join("|");
+  if (key === hmDrawn) return; hmDrawn = key;
+  // activity: the big events of the last 7 days on top, then everything of today and yesterday (the last 20 events if that's quiet)
+  const ev = V3.feed(), today = dayNum(V3.parisDay());
+  const big = ev.filter(e => e.big && today - dayNum(e.day) <= 7).slice(0, 6), bigIds = new Set(big.map(e => e.id));
+  let rest = ev.filter(e => !bigIds.has(e.id) && today - dayNum(e.day) <= 1);
+  if (rest.length < 8) rest = ev.filter(e => !bigIds.has(e.id)).slice(0, 20);
+  $("#hm-act-cap").textContent = ev.length ? `${ev.filter(e => dayNum(e.day) === today).length} today · ${ev.length} in 30 days` : "";
+  $("#hm-big").innerHTML = big.length ? `<h3 class="sub">Highlights, last 7 days</h3><ol class="hm-bigs">${big.map(e => hmEvent(e, true)).join("")}</ol>` : "";
+  $("#hm-feed").innerHTML = ev.length ? `<h3 class="sub">Latest</h3><ol class="hm-evs">${rest.slice(0, 30).map(e => hmEvent(e, false)).join("")}</ol>`
+    : `<p class="empty">${S.got.has("glevels") ? "Nothing happened in the last 30 days." : offline ? "No connection to the database." : "Loading the activity…"}</p>`;
+  // raids this lockout: bosses killed per raid (from the logs) and who is saved (took part in a kill)
+  const cur = lockoutOf(Date.now()), from = lockoutStart(cur), next = lockoutStart(cur + 1);
+  $("#hm-reset").textContent = Date.now() < RAIDS_AT ? "" : `Lockout ${cur} · resets in ${hmLeft(next)}`;
+  const rows = RAIDS.map(R => {
+    const d = raidData(R.name), bs = d.bosses.map(b => ({ b, k: b.pulls.some(f => f.kill && f.at >= from && f.at < next), tried: b.pulls.some(f => f.at >= from && f.at < next) }));
+    const saved = new Set(); for (const b of d.bosses) for (const f of b.pulls) if (f.kill && f.at >= from && f.at < next) for (const x of f.p || []) if (wlGuild(x[0])) saved.add(x[0]);
+    const n = bs.length || R.bosses || 0, k = bs.filter(x => x.k).length;
+    return `<div class="hm-raid"><div class="hm-rh"><a href="#raid/${R.id}"><b>${esc(R.name)}</b></a><span class="cap">${k} / ${n || "?"}</span></div>
+      <i class="dprog" style="--w:${n ? Math.round(k / n * 100) : 0}%"></i>
+      ${!bs.some(x => x.tried) ? `<p class="cap hm-saved">Not raided this lockout.</p>` : bs.length ? `<div class="wl-pulls">${bs.map(x => `<span class="wl-pull${x.k ? " kill" : x.tried ? "" : " no"}">${esc(x.b.n)}</span>`).join("")}</div>` : ""}
+      ${saved.size ? `<p class="cap hm-saved">Saved: ${[...saved].sort().map(wlWho).join(", ")}</p>` : ""}</div>`;
+  }).join("");
+  $("#hm-raid").innerHTML = Date.now() < RAIDS_AT ? `<p class="empty">Raids open in ${hmLeft(RAIDS_AT)}.</p>` : rows + `<p class="gnote">From the Warcraft Logs reports of our raid nights. Reset assumed Wednesday 05:00 CET.</p>`;
+  // who's around: on the site now (presence) and in game in the last 90 minutes (Blizzard's last login, synced hourly)
+  const ids = [...new Set(online.map(m => m.player).filter(id => players.some(p => p.id === id)))], guests = online.filter(m => !m.player).length;
+  const game = Object.keys(guild?.members || {}).filter(sl => +gchars[sl]?.login > Date.now() - 90 * 6e4).sort((a, b) => +gchars[b].login - +gchars[a].login);
+  $("#hm-on").innerHTML = `<p class="hm-lab">On the site now</p>${ids.length || guests ? `<div class="hm-chips">${ids.map(id => `<span class="chip on-chip"><i class="on-dot"></i>${esc(nameOf(id))}</span>`).join("")}${guests ? `<span class="chip">${guests} ${guests === 1 ? "guest" : "guests"}</span>` : ""}</div>` : `<p class="cap">Nobody else right now.</p>`}
+    <p class="hm-lab">In game, last 90 minutes</p>${game.length ? `<div class="hm-chips">${game.map(sl => `<button type="button" class="chip glink" data-act="gchar" data-id="${esc(sl)}">${esc(V3.charName(sl))} <span class="mute">${esc(V3.ago(+gchars[sl].login))}</span></button>`).join("")}</div>` : `<p class="cap">Nobody logged in recently.</p>`}`;
+  // news: the 5 newest items of every source
+  const items = (Array.isArray(news?.items) ? news.items : []).filter(x => Array.isArray(x) && /^https:\/\/www\.wowhead\.com\//.test(x[1] || "")).sort((a, b) => (+b[2] || 0) - (+a[2] || 0)).slice(0, 5);
+  $("#hm-news").innerHTML = items.length ? `<ol class="hm-news">${items.map(([t, link, ts, kind]) => `<li${kind === "blue" ? ` class="blue"` : ""}><a href="${esc(link)}" target="_blank" rel="noopener noreferrer">${esc(t)}</a><small>${kind === "blue" ? "Blue post" : "Wowhead"}${ts ? " · " + esc(V3.ago(+ts)) : ""}</small></li>`).join("")}</ol>`
+    : `<p class="empty">${got.has("news") ? "No news yet." : "Loading…"}</p>`;
+}
+window.V3?.on(() => { if (view === "home") renderLater(); });
+setInterval(() => { if (view === "home" && !document.hidden) renderHome(); }, 60e3); // countdown and "… ago"
+
 /* ---------- boot ---------- */
 async function boot() {
   render();
-  const db = await window.WFStore.db();
+  const db = await window.V3_HOST.db;
   if (!db) { offline = true; loaded = true; render(); return; }
   dbRef = db; wantLazy(); setTimeout(ahAlertPoll, 15e3);
   writeCheck = true;
-  presence = db.presence(list => { online = list; renderLater(); });
+  presence = db.presence(list => { online = list; window.V3_HOST.onOnline?.(list); renderLater(); });
   restoreLogin();
   try { if (localStorage.getItem("wf-rules-open") === "1") $("#rules").open = true; } catch {} // collapsed unless this viewer opened it
   $("#rules").addEventListener("toggle", e => { try { localStorage.setItem("wf-rules-open", e.target.open ? "1" : "0"); } catch {} });
