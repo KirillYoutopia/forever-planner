@@ -434,7 +434,9 @@
   let db = null;
   document.addEventListener("error", e => { if (e.target instanceof HTMLImageElement) e.target.classList.add("w-broken"); }, true);
   const ready = (async () => {
-    db = window.WFStore ? await window.WFStore.db() : null;
+    // v4.html shares its own connection (window.V3_HOST = { db: Promise, onOnline }) instead of opening a second one
+    const host = window.V3_HOST;
+    db = host ? await host.db : window.WFStore ? await window.WFStore.db() : null;
     if (!db) { S.offline = true; changed(); return null; }
     const docs = snap => snap.docs.map(d => ({ id: d.id, ...(d.data() || {}) }));
     db.collection("players").onSnapshot(s => { S.players = docs(s); S.got.add("players"); changed(); });
@@ -448,6 +450,7 @@
     const gev = async () => { try { const d = await db.call("guild_events", { p_days: 30 }); if (Array.isArray(d)) { S.gev = d.filter(Array.isArray); changed(); } } catch {} };
     gev(); setInterval(gev, 10 * 6e4);
     // who has the site open; if you're logged in on the main site, you show up as yourself (the token is only read here)
+    if (host) { host.onOnline = list => { S.online = list || []; changed(); }; return db; } // the host page tracks presence and the login
     const pres = db.presence(list => { S.online = list; changed(); });
     try { const t = localStorage.getItem("wf-token"); if (t) { const r = await db.call("whoami", { p_token: t }); if (r?.player) { S.me = r.player; pres.set({ player: r.player }); changed(); } } } catch {}
     return db;

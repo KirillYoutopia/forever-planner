@@ -2443,3 +2443,42 @@ returns jsonb language sql stable security definer set search_path = public as $
 $$;
 revoke execute on function public.guild_events(int) from public;
 grant execute on function public.guild_events(int) to anon, authenticated;
+
+-- 2027-01-02 (V4): site visit statistics. Counters only, no personal data: per Paris day, page (the view name) and device type
+-- (phone = narrower than 900px, else desktop), the number of page views and of browsers that opened the site that day
+-- (the page sends p_new = true once per day per browser, kept in its localStorage). Anon can't read the table; admins read it
+-- through site_views_get(token, days) on the admin page of v4.html. Written only through site_view(); a bad page or device
+-- name is ignored. Safe to re-run.
+create table if not exists public.site_views (
+  day      date    not null,
+  page     text    not null,
+  device   text    not null,
+  views    integer not null default 0,
+  visitors integer not null default 0,
+  primary key (day, page, device)
+);
+alter table public.site_views enable row level security;   -- no policies: nothing is readable or writable directly
+revoke all on public.site_views from anon, authenticated;
+
+create or replace function public.site_view(p_page text, p_device text, p_new boolean default false)
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  if p_page is null or p_page !~ '^[a-z]{2,12}$' or p_device is null or p_device not in ('phone', 'desktop') then return; end if;
+  insert into site_views as v (day, page, device, views, visitors)
+  values ((now() at time zone 'Europe/Paris')::date, p_page, p_device, 1, case when p_new then 1 else 0 end)
+  on conflict (day, page, device) do update set views = v.views + 1, visitors = v.visitors + case when p_new then 1 else 0 end;
+end $$;
+revoke execute on function public.site_view(text, text, boolean) from public;
+grant execute on function public.site_view(text, text, boolean) to anon, authenticated;
+
+create or replace function public.site_views_get(p_token text, p_days integer default 30)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare s record;
+begin
+  select * into s from auth_session(p_token);
+  if not coalesce(s.admin, false) then raise exception 'admin only'; end if;
+  return coalesce((select jsonb_agg(jsonb_build_array(day, page, device, views, visitors) order by day, page, device)
+                   from site_views where day > (now() at time zone 'Europe/Paris')::date - least(greatest(coalesce(p_days, 30), 1), 366)), '[]'::jsonb);
+end $$;
+revoke execute on function public.site_views_get(text, integer) from public;
+grant execute on function public.site_views_get(text, integer) to anon, authenticated;
